@@ -41,6 +41,10 @@
 				"type": "string"
 			},
 			"default": []
+		},
+		"footnote": {
+			"type": "string",
+			"default": "Costs are averages from our test sessions, not advertised minimums. Source labels show whether a fact was tested by us, verified at source or stated by the broker."
 		}
 	},
 	"supports": {

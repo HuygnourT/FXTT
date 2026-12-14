@@ -1,6 +1,12 @@
 <?php
 /**
- * Meta description of broker reviews (1.4.6).
+ * Meta description of broker reviews (1.4.6); H1, SEO title and meta
+ * description of Pages (1.5.1).
+ *
+ * Pages (homepage, About and every other page, also the page that holds the
+ * latest posts): "H1" replaces the visible heading (default: the page title),
+ * "SEO title" replaces the <title> (default: "{H1} - site name"), "Meta
+ * description" is printed as the description tag.
  *
  * The description is written per review (box "Review: meta description")
  * and is independent of the visible content: nothing is generated from the
@@ -28,6 +34,7 @@ class Seo {
 	 */
 	public static function init() {
 		add_action( 'wp_head', array( __CLASS__, 'print_tag' ), 1 );
+		add_filter( 'pre_get_document_title', array( __CLASS__, 'document_title' ), 20 );
 		// Fallbacks for SEO plugins: used only when the plugin has no description of its own.
 		add_filter( 'wpseo_metadesc', array( __CLASS__, 'fallback' ), 20 );                // Yoast SEO.
 		add_filter( 'rank_math/frontend/description', array( __CLASS__, 'fallback' ), 20 ); // Rank Math.
@@ -43,7 +50,7 @@ class Seo {
 	 */
 	public static function description( $post = null ) {
 		$post = get_post( $post );
-		if ( ! $post || Content_Types::BROKER !== $post->post_type ) {
+		if ( ! $post || ! in_array( $post->post_type, array( Content_Types::BROKER, 'page' ), true ) ) {
 			return '';
 		}
 		$text = wp_strip_all_tags( (string) get_post_meta( $post->ID, self::META, true ) );
@@ -77,10 +84,11 @@ class Seo {
 	 * description, unless an SEO plugin handles it.
 	 */
 	public static function print_tag() {
-		if ( ! is_singular( Content_Types::BROKER ) || self::seo_plugin_active() ) {
+		$id = self::current_id();
+		if ( ! $id || self::seo_plugin_active() ) {
 			return;
 		}
-		$text = self::description( get_queried_object_id() );
+		$text = self::description( $id );
 		if ( '' === $text ) {
 			return;
 		}
@@ -94,10 +102,91 @@ class Seo {
 	 * @return mixed
 	 */
 	public static function fallback( $description ) {
-		if ( ( is_string( $description ) && '' !== trim( $description ) ) || ! is_singular( Content_Types::BROKER ) ) {
+		$id = self::current_id();
+		if ( ( is_string( $description ) && '' !== trim( $description ) ) || ! $id ) {
 			return $description;
 		}
-		$text = self::description( get_queried_object_id() );
+		$text = self::description( $id );
 		return '' !== $text ? $text : $description;
+	}
+
+	/**
+	 * Post whose SEO fields apply to the current request: a broker review, a
+	 * page, the static homepage or the page holding the latest posts.
+	 *
+	 * @return int 0 when none.
+	 */
+	public static function current_id() {
+		if ( is_singular( Content_Types::BROKER ) || is_page() ) {
+			return (int) get_queried_object_id();
+		}
+		if ( is_home() && ! is_paged() && 'page' === get_option( 'show_on_front' ) ) {
+			return (int) get_option( 'page_for_posts' );
+		}
+		return 0;
+	}
+
+	/**
+	 * Visible H1 of a page: its "H1" field, else its title.
+	 *
+	 * @param int|\WP_Post|null $post Page.
+	 * @return string Plain text.
+	 */
+	public static function h1( $post = null ) {
+		$post = get_post( $post );
+		if ( ! $post ) {
+			return '';
+		}
+		$custom = 'page' === $post->post_type ? trim( wp_strip_all_tags( (string) get_post_meta( $post->ID, 'fxt_h1', true ) ) ) : '';
+		return '' !== $custom ? $custom : get_the_title( $post );
+	}
+
+	/**
+	 * Custom H1 of a page ('' when not set).
+	 *
+	 * @param int|\WP_Post|null $post Page.
+	 * @return string
+	 */
+	public static function custom_h1( $post = null ) {
+		$post = get_post( $post );
+		return $post && 'page' === $post->post_type ? trim( wp_strip_all_tags( (string) get_post_meta( $post->ID, 'fxt_h1', true ) ) ) : '';
+	}
+
+	/**
+	 * SEO title of a page: its "SEO title" field, else "{H1} - site name".
+	 *
+	 * @param int|\WP_Post|null $post Page.
+	 * @return string Plain text.
+	 */
+	public static function title( $post = null ) {
+		$post = get_post( $post );
+		if ( ! $post || 'page' !== $post->post_type ) {
+			return '';
+		}
+		$custom = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) get_post_meta( $post->ID, 'fxt_seo_title', true ) ) ) );
+		if ( '' !== $custom ) {
+			return $custom;
+		}
+		$h1 = html_entity_decode( self::h1( $post ), ENT_QUOTES, 'UTF-8' );
+		return '' !== $h1 ? $h1 . ' - ' . html_entity_decode( get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' ) : '';
+	}
+
+	/**
+	 * <title> of pages (not while an SEO plugin manages titles).
+	 *
+	 * @param string $title Title from earlier filters ('' = default).
+	 * @return string
+	 */
+	public static function document_title( $title ) {
+		if ( '' !== (string) $title || self::seo_plugin_active() ) {
+			return $title;
+		}
+		$id = self::current_id();
+		if ( ! $id || 'page' !== get_post_type( $id ) ) {
+			return $title;
+		}
+		$text = self::title( $id );
+		// wp_get_document_title() does not escape a pre-filtered title.
+		return '' !== $text ? esc_html( $text ) : $title;
 	}
 }

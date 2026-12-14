@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       FX Trading Today Core
  * Description:       Broker reviews, test evidence, country data, blocks and demo import for the FX Trading Today theme. Content and data live here so they survive a theme change.
- * Version:           1.5.0
+ * Version:           1.5.1
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            FX Trading Today
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FXT_CORE_VERSION', '1.5.0' );
+define( 'FXT_CORE_VERSION', '1.5.1' );
 define( 'FXT_CORE_FILE', __FILE__ );
 define( 'FXT_CORE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FXT_CORE_URL', plugin_dir_url( __FILE__ ) );
@@ -74,15 +74,25 @@ add_action(
 	'init',
 	static function () {
 		$done = (string) get_option( 'fxt_core_db_version', '' );
-		if ( version_compare( $done, '1.5.0', '>=' ) ) {
+		if ( version_compare( $done, '1.5.1', '>=' ) ) {
 			return;
 		}
-		$settings = get_option( FXT\Core\Repository::SETTINGS );
-		if ( is_array( $settings ) && isset( $settings['country_context']['none_message'] )
-			&& 'Select your country to check if this broker accepts residents from your location.' === $settings['country_context']['none_message'] ) {
-			// 1.5.0: new default prompt wording.
-			$settings['country_context']['none_message'] = FXT\Core\Schema::default_country_context()['none_message'];
-			update_option( FXT\Core\Repository::SETTINGS, $settings );
+		if ( version_compare( $done, '1.5.0', '<' ) ) {
+			$settings = get_option( FXT\Core\Repository::SETTINGS );
+			if ( is_array( $settings ) && isset( $settings['country_context']['none_message'] )
+				&& 'Select your country to check if this broker accepts residents from your location.' === $settings['country_context']['none_message'] ) {
+				// 1.5.0: new default prompt wording.
+				$settings['country_context']['none_message'] = FXT\Core\Schema::default_country_context()['none_message'];
+				update_option( FXT\Core\Repository::SETTINGS, $settings );
+			}
+		}
+		// 1.5.1: "How to read this comparison" becomes ordinary blocks in the
+		// page content (it was a reference to a theme pattern, edited only in
+		// the theme file). Same blocks, same styling; a revision keeps the old
+		// version. Retried on a later request while the theme pattern is not
+		// available (theme not active).
+		if ( ! FXT\Core\Importer::expand_pattern_references( 'fx-trading-today/compare-read-guide' ) ) {
+			return;
 		}
 		update_option( 'fxt_core_db_version', FXT_CORE_VERSION, true );
 	},

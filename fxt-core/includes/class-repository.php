@@ -828,31 +828,56 @@ final class Repository {
 				continue;
 			}
 			$methods = array();
-			foreach ( array( 'fxt_deposits', 'fxt_withdrawals' ) as $key ) {
+			$by_kind = array(
+				'deposit'    => array(),
+				'withdrawal' => array(),
+			);
+			$last    = '';
+			foreach ( array( 'fxt_deposits' => 'deposit', 'fxt_withdrawals' => 'withdrawal' ) as $key => $kind ) {
 				foreach ( (array) get_post_meta( $row['id'], $key, true ) as $test ) {
 					$status = isset( $test['status'] ) ? (string) $test['status'] : '';
 					$name   = isset( $test['method'] ) ? trim( preg_replace( '/\s+/', ' ', (string) $test['method'] ) ) : '';
 					if ( 'completed' !== $status || '' === $name ) {
 						continue;
 					}
-					$methods[ mb_strtolower( $name ) ] = $name;
+					$methods[ mb_strtolower( $name ) ]            = $name;
+					$by_kind[ $kind ][ mb_strtolower( $name ) ] = $name;
+					$date = isset( $test['date'] ) ? (string) $test['date'] : '';
+					if ( preg_match( '/^\d{4}-\d{2}-\d{2}/', $date ) && $date > $last ) {
+						$last = substr( $date, 0, 10 );
+					}
 				}
 			}
 			if ( ! $methods ) {
 				continue;
 			}
 			if ( ! isset( $stats[ $row['broker_id'] ] ) ) {
-				$stats[ $row['broker_id'] ] = array( 'methods' => array(), 'markets' => array() );
+				$stats[ $row['broker_id'] ] = array(
+					'methods'    => array(),
+					'deposit'    => array(),
+					'withdrawal' => array(),
+					'markets'    => array(),
+					'last'       => '',
+				);
 			}
-			$stats[ $row['broker_id'] ]['methods'] += $methods;
+			$stats[ $row['broker_id'] ]['methods']    += $methods;
+			$stats[ $row['broker_id'] ]['deposit']    += $by_kind['deposit'];
+			$stats[ $row['broker_id'] ]['withdrawal'] += $by_kind['withdrawal'];
+			if ( $last > $stats[ $row['broker_id'] ]['last'] ) {
+				$stats[ $row['broker_id'] ]['last'] = $last;
+			}
 			if ( $row['market'] ) {
 				$stats[ $row['broker_id'] ]['markets'][ strtoupper( $row['market'] ) ] = true;
 			}
 		}
 		foreach ( $stats as $id => $stat ) {
 			$stats[ $id ] = array(
-				'methods' => array_values( $stat['methods'] ),
-				'markets' => array_keys( $stat['markets'] ),
+				'methods'    => array_values( $stat['methods'] ),
+				// 1.5.1: completed methods per direction and the latest completed test date.
+				'deposit'    => array_values( $stat['deposit'] ),
+				'withdrawal' => array_values( $stat['withdrawal'] ),
+				'last'       => $stat['last'],
+				'markets'    => array_keys( $stat['markets'] ),
 			);
 		}
 		self::$test_stats = $stats;
@@ -868,6 +893,49 @@ final class Repository {
 	public static function methods_tested( array $broker ) {
 		$stats = self::test_stats();
 		return isset( $stats[ $broker['id'] ] ) ? count( $stats[ $broker['id'] ]['methods'] ) : 0;
+	}
+
+	/**
+	 * Tested payment methods of a broker from its published Test Evidence
+	 * (1.5.1): distinct methods with a "Completed" deposit or withdrawal test,
+	 * same rule as methods_tested().
+	 *
+	 * @param array $broker Normalized broker.
+	 * @return array { deposit: int, withdrawal: int, last: string Y-m-d or '' }
+	 */
+	public static function test_counts( array $broker ) {
+		$stats = self::test_stats();
+		$stat  = isset( $stats[ $broker['id'] ] ) ? $stats[ $broker['id'] ] : null;
+		return array(
+			'deposit'    => $stat ? count( $stat['deposit'] ) : 0,
+			'withdrawal' => $stat ? count( $stat['withdrawal'] ) : 0,
+			'last'       => $stat ? $stat['last'] : '',
+		);
+	}
+
+	/**
+	 * Published Test Evidence page of a broker (1.5.1): the one for the
+	 * visitor's country when it exists, else the most recently updated one.
+	 *
+	 * @param int    $broker_id Broker ID.
+	 * @param string $code      ISO code ('' = none).
+	 * @return array|null Evidence index row.
+	 */
+	public static function evidence_page( $broker_id, $code = '' ) {
+		$code = strtoupper( (string) $code );
+		$best = null;
+		foreach ( self::evidence_index() as $row ) {
+			if ( (int) $broker_id !== (int) $row['broker_id'] ) {
+				continue;
+			}
+			if ( '' !== $code && strtoupper( (string) $row['market'] ) === $code ) {
+				return $row;
+			}
+			if ( null === $best || (string) $row['modified'] > (string) $best['modified'] ) {
+				$best = $row;
+			}
+		}
+		return $best;
 	}
 
 	/**

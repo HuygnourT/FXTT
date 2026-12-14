@@ -60,3 +60,18 @@ No migration. Revisions are not created while importing (the checkpoint holds th
 | Filters | - | `fxt_sitemap_enabled`, `fxt_sitemap_post_types`, `fxt_sitemap_exclude`, `fxt_sitemap_max_urls`, `fxt_sitemap_provider` |
 
 Database changes: new options `fxt_core_db_version`, `fxt_core_rewrite`; new keys in `fxt_settings` (`sitemap_enabled`, `evidence_links`) written only when the settings page is saved; new post meta `fxt_noindex` only when an editor ticks it; `country_context.none_message` updated once only if it still held the old default text. No table, no content and no evidence record changed.
+
+# Audit for version 1.5.1 (page SEO fields, comparison rows, footnote, read guide as blocks)
+
+| Item | Before (1.5.0) | After (1.5.1) |
+|---|---|---|
+| Page fields | None (meta description on broker reviews only) | `Schema::page_seo()`: post meta `fxt_h1`, `fxt_seo_title`, `fxt_meta_description` on `page` (registered with REST), box `fxt-page-seo` (`Admin::boxes()`, `Admin::schema_for()`); text fields accept `counter` (`Fields::render_control()`) |
+| Title / description | Core `<title>`; description on reviews | `Seo::document_title()` (`pre_get_document_title`), `Seo::current_id()` (reviews, pages, static homepage, posts page), `Seo::h1()`, `Seo::title()`; description tag and SEO-plugin fallback for pages; nothing changes while an SEO plugin is active |
+| H1 | Hero always `<h1>`; homepage checked raw content (two H1s with the hero pattern) | `fxt_tt_the_page_hero()` uses `fxt_tt_page_h1()` and arg `tag` (`p` when the content has an H1, `fxt_tt_has_h1()`); `front-page.php` checks the rendered content and puts the H1 field into the hero heading; `home.php` uses the posts page H1 |
+| Compare rows (`views/blocks/compare.php`) | Founded with fixed "unverified"; regulation, local payments shown with TBD; Research "for {country}", country codes, "View VN evidence", country test status badges | Rows may carry a visibility rule (third item); `$keep` drops rows no broker fills and empty groups; empty cells `.cmp__na`; regulation via `Repository::entity_is_verified()`; Research from `Repository::test_counts()` and `Repository::evidence_page()` |
+| Test statistics | `test_stats()` methods and markets | + per direction (`deposit`, `withdrawal`) and `last` completed test date |
+| Comparison footnote | Fixed text in the view | Block attribute `footnote` (default: the previous text), `Blocks::footnote_html()` (a, strong, b, em, i, br; `rel="noopener noreferrer"` on new-tab links), RichText under the preview in the editor; `compare.js` keeps the footnote when the table is re-rendered |
+| Read guide | `<!-- wp:pattern {"slug":"fx-trading-today/compare-read-guide"} /-->` where not expanded | `Importer::expand_pattern_references()` run once by the update routine (`fxt_core_db_version` 1.5.1, revision saved, retried while the theme pattern is unavailable) |
+| Demo | - | `pages[].seo` in `demo/data.json` (sample texts), footnote in `demo/pages/compare.html` |
+
+Database changes: post meta `fxt_h1`, `fxt_seo_title`, `fxt_meta_description` on pages only when filled; option `fxt_core_db_version` = 1.5.1; post content of pages still holding the read-guide pattern reference (with a revision). No table and no other content changed. Export / import needs no change: page meta and block attributes are exported with the content.

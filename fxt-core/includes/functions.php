@@ -792,3 +792,23 @@ function fxt_core_source_block_tag( array $label ) {
 		$label['newTab'] ? '<span class="u-visually-hidden"> ' . esc_html__( '(opens in a new tab)', 'fxt-core' ) . '</span>' : ''
 	);
 }
+
+/**
+ * Visible H1 of a page (1.5.1): its "H1" field, else its title.
+ *
+ * @param int|WP_Post|null $post Page.
+ * @return string Plain text.
+ */
+function fxt_core_page_h1( $post = null ) {
+	return FXT\Core\Seo::h1( $post );
+}
+
+/**
+ * Custom H1 of a page, '' when not set (1.5.1).
+ *
+ * @param int|WP_Post|null $post Page.
+ * @return string
+ */
+function fxt_core_page_custom_h1( $post = null ) {
+	return FXT\Core\Seo::custom_h1( $post );
+}

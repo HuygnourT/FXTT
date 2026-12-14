@@ -50,6 +50,9 @@ The importer:
 | **XML sitemap** (1.5.0): on / off | **Settings > FX Trading Today > General** > "XML sitemap at /sitemap_index.xml" | `/sitemap_index.xml`, `robots.txt` |
 | **Hide one page from search engines** (1.5.0) | Editor sidebar, **Summary** panel: "Hide from search engines" | That page: `noindex, follow` and left out of the sitemap |
 | **Countries on the Test Evidence index** (1.5.0, hidden by default) | Edit the Test Evidence page > select the "Test evidence index" block > sidebar "Show countries" | Test Evidence index |
+| **Page H1, SEO title, meta description** (1.5.1): homepage, About and every other page | Pages > *page*: box **Page: H1, SEO title and meta description** below the editor. Empty H1 = page title; empty SEO title = "{H1} - FX Trading Today" | The page heading, `<title>`, `<meta name="description">` |
+| **Comparison footnote** (1.5.1) | Edit the Compare page > the "Broker comparison" block > type in the line right under the table preview (bold, italic, links). Empty = hidden | Under the comparison table |
+| **How to read this comparison** (1.5.1) | Ordinary blocks in the Compare page content (group, heading, list, paragraph): edit, add, remove, reorder like any content | Compare page |
 | **Content export / import** (1.4.9): copy all content from production to staging | **Tools > Content export / import** (administrators) | The whole site that receives the file |
 | Country-specific messages (all brokers in one country) | Broker Reviews > Countries > *country*: "Country context: …" (3 fields) | Overrides the Settings defaults for that country |
 | Broker + country message and **Trader verdict for this country** | Broker Reviews > *broker* > Broker data: tested residents > *country*: "Country context message", "Trader verdict for this country" | Highest priority for that broker and country |
@@ -344,6 +347,27 @@ Notes: plugins that store their own data in separate database tables (form entri
 - **One sitemap only**: while it is on, the WordPress sitemap is off and `/wp-sitemap.xml` and `/sitemap.xml` redirect (301) to `/sitemap_index.xml`. When Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework or Squirrly provides a sitemap, this one stays off and leaves those addresses to the plugin. Switch it off in Settings > FX Trading Today > General to use the WordPress sitemap.
 - **Permalinks**: with "Post name" or other pretty permalinks the addresses above are used; with plain permalinks the sitemap is at `/?fxt_sitemap=index` (robots.txt points there). Rewrite rules are refreshed automatically after an update or a change of these settings.
 
+## 3q. Version 1.5.1 rules
+
+- **Pages: H1, SEO title, meta description** (homepage, About and every other page, also the page holding the latest posts):
+  - Box **Page: H1, SEO title and meta description** below the editor, with character counters (SEO title 50 to 60, description 150 to 160).
+  - **H1**: the visible heading; empty = the page title. The breadcrumb keeps the page title. On the homepage it replaces the text of the hero heading.
+  - **SEO title**: the `<title>`; empty = "{H1} - FX Trading Today" (the site name from Settings > General).
+  - **Meta description**: one `<meta name="description">`; empty = no tag.
+  - One H1 per page: when the content itself has an H1 block, the page header title keeps its look but is not a second H1. (Fixes the homepage, which had two H1s.)
+  - With an SEO plugin (Yoast, Rank Math, AIOSEO, SEOPress, The SEO Framework, Slim SEO, Squirrly): its title and description are kept; the saved description is offered to the plugin only when it has none. The H1 field still works.
+- **Compare brokers**:
+  - **Founded**: the year from Broker data: research summary > Founded (the fixed "unverified" marker is gone; an empty value leaves the cell empty).
+  - **Regulation** (Legal entity, Regulator, Licence, Jurisdiction, Client protection): shown only when at least one compared broker has **verified** data for the selected country (Tested resident + named legal entity whose source is "Verified at source", or "Tested" backed by published evidence; same rule as the review page). Other brokers get an empty cell in that row, so columns stay aligned. No "TBD". Group regulators stays.
+  - **Local payments**: shown only when at least one broker has local payment methods for the country (Broker data: tested residents); others get an empty cell.
+  - **Research**: heading "Research" (no country). Rows: Last tested, Deposit tested, Withdrawal tested, **Test Evidence** with **View Test Evidence** to the broker's published evidence page (the one for the selected country when it exists, otherwise the latest). Counts = distinct payment methods with a "Completed" test in the broker's published Test Evidence (in progress, failed and broker-stated methods are not counted); Last tested = the latest completed test date. Computed on every request, so they follow the evidence.
+  - Country changes refresh the table in place; rows appear and disappear with the data.
+  - **Comparison footnote**: block setting, edited right under the table preview in the editor (bold, italic, links); shown under the table, empty = hidden. Blocks saved earlier show the previous note text until edited.
+  - **How to read this comparison**: ordinary blocks in the page content. Pages that still referenced the theme pattern are converted once by the update (same blocks and look; a revision keeps the previous version).
+- Demo: SEO title and description for Home, description for About, H1 and description for Compare (sample texts), a sample comparison footnote.
+- Content export / import: the new page fields and the footnote are part of the export.
+- Theme and plugin version 1.5.1.
+
 ## 4. Country, cache, privacy
 
 - The country is a **preference**: `?country=XX` > cookie `fxt_country`. With neither, **no country is selected** (1.4.9: there is no default country any more). The site **never reads location** and never guesses a country.
@@ -530,6 +554,16 @@ Also on this version: 1.4.8 suite 67/67, 1.4.7 suite 58/58, 1.4.6 suite 51/51, 1
 Also on this version: 1.4.9 suite 62/62, 1.4.8 67/67, 1.4.7 58/58, 1.4.6 51/51, 1.4.6 additions 21/21, regression 13/13 (version checks now accept later versions).
 
 The sitemap schema check uses the element structure of the sitemaps.org 0.9 schemas re-typed for the test (the official schema files could not be downloaded in the test environment).
+
+## 6p. Acceptance checks (version 1.5.1, WordPress 6.8.3, production + staging)
+
+37/37 checks:
+- **Pages**: defaults (H1 = title, "{H1} - FX Trading Today"); editor box with counters; custom H1 (breadcrumb keeps the title), custom SEO title, one description; clearing each field; homepage H1 field replaces the hero text; content with its own H1 keeps one H1; every page, review, evidence and blog page has one H1, one title and at most one description; with an SEO plugin its title is kept and one description is printed.
+- **Compare**: Founded from Broker data; regulation rows hidden without verified data, shown with aligned empty cells when one broker is verified, hidden again for a country without data, updated in place when the country changes; Local payments shown or hidden with aligned empty cells; Research heading without country, "Test Evidence" row and "View Test Evidence" link to the evidence page; deposit and withdrawal counts equal the completed methods and follow changes (in-progress not counted, same method counted once); no-country state.
+- **Footnote and read guide**: demo footnote under the table with bold and link; earlier blocks keep the previous note; kept after a country change; edited in the editor with bold and italic; empty = hidden; the read guide is valid core blocks, edited as a block; a page still holding the pattern reference is converted with a revision.
+- Phone 360 px; export / import carries the page fields and blocks to staging; version 1.5.1; PHP logs clean.
+
+Regression: every demo item renders without PHP errors in three country states and is valid in Gutenberg (24), no horizontal scroll on key pages at 360 px.
 
 ## 7. Known differences from the prototype
 

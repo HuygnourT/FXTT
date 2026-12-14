@@ -275,14 +275,17 @@ function fxt_tt_the_author_box( $user_id, $heading = '' ) {
  * @param array $args { title?: string, lead?: string, crumbs?: array, class?: string, extra?: string (rendered blocks), after?: callable }.
  */
 function fxt_tt_the_page_hero( array $args = array() ) {
-	$title  = isset( $args['title'] ) ? $args['title'] : get_the_title();
+	// 1.5.1: pages show their "H1" field (default: the title); the breadcrumb keeps the title.
+	$title  = isset( $args['title'] ) ? $args['title'] : ( is_page() ? fxt_tt_page_h1() : get_the_title() );
 	$lead   = isset( $args['lead'] ) ? $args['lead'] : ( has_excerpt() ? get_the_excerpt() : '' );
-	$crumbs = isset( $args['crumbs'] ) ? $args['crumbs'] : fxt_tt_page_crumbs( $title );
+	$crumbs = isset( $args['crumbs'] ) ? $args['crumbs'] : fxt_tt_page_crumbs( isset( $args['title'] ) ? $args['title'] : get_the_title() );
+	// One H1 per page: when the content already has one, the hero title keeps its look as a paragraph.
+	$tag    = isset( $args['tag'] ) && 'p' === $args['tag'] ? 'p' : 'h1';
 	?>
 	<header class="page-hero <?php echo esc_attr( isset( $args['class'] ) ? $args['class'] : '' ); ?>">
 		<div class="container page-hero__inner">
 			<?php fxt_tt_the_breadcrumb( $crumbs ); ?>
-			<h1 class="page-hero__title"><?php echo esc_html( $title ); ?></h1>
+			<<?php echo esc_attr( $tag ); ?> class="page-hero__title"><?php echo esc_html( $title ); ?></<?php echo esc_attr( $tag ); ?>>
 			<?php if ( $lead ) : ?>
 				<p class="page-hero__lead"><?php echo esc_html( $lead ); ?></p>
 			<?php endif; ?>
@@ -393,4 +396,28 @@ function fxt_tt_content_parts() {
 		'body' => $body,
 	);
 	return $cache[ $id ];
+}
+
+/**
+ * Visible H1 of a page (1.5.1): the "H1" field of FX Trading Today Core,
+ * else the page title.
+ *
+ * @param int|WP_Post|null $post Page (default: current).
+ * @return string Plain text.
+ */
+function fxt_tt_page_h1( $post = null ) {
+	if ( function_exists( 'fxt_core_page_h1' ) ) {
+		return fxt_core_page_h1( $post );
+	}
+	return get_the_title( $post );
+}
+
+/**
+ * Whether rendered HTML already contains an H1.
+ *
+ * @param string $html HTML.
+ * @return bool
+ */
+function fxt_tt_has_h1( $html ) {
+	return (bool) preg_match( '/<h1[\s>]/i', (string) $html );
 }

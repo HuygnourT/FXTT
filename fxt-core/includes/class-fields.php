@@ -614,13 +614,20 @@ final class Fields {
 					'date'     => 'date',
 					'datetime' => 'datetime-local',
 				);
+				$counter = isset( $field['counter'] ) && is_array( $field['counter'] ) ? $field['counter'] : null;
 				printf(
-					'<input type="%s" class="widefat" id="%s" name="%s" value="%s">',
+					'<input type="%s" class="widefat" id="%s" name="%s" value="%s"%s>',
 					esc_attr( isset( $input[ $field['type'] ] ) ? $input[ $field['type'] ] : 'text' ),
 					esc_attr( $id ),
 					esc_attr( $name ),
-					esc_attr( (string) $value )
+					esc_attr( (string) $value ),
+					$counter ? ' data-fxt-counter="' . esc_attr( (int) $counter[0] . ',' . (int) $counter[1] ) . '" aria-describedby="' . esc_attr( $id . '-count' ) . '"' : ''
 				);
+				if ( $counter ) {
+					$length = function_exists( 'mb_strlen' ) ? mb_strlen( (string) $value ) : strlen( (string) $value );
+					/* translators: 1: number of characters, 2: lower bound, 3: upper bound */
+					printf( '<p class="fxt-counter" id="%s" aria-live="polite">%s</p>', esc_attr( $id . '-count' ), esc_html( sprintf( __( '%1$d characters. Recommended: %2$d to %3$d.', 'fxt-core' ), $length, (int) $counter[0], (int) $counter[1] ) ) );
+				}
 		}
 	}
 

@@ -254,6 +254,43 @@ final class Blocks {
 	}
 
 	/**
+	 * Comparison footnote (1.5.1): text with links, bold, italic and line
+	 * breaks only, as paragraphs. '' when empty.
+	 *
+	 * @param string $raw Attribute value (rich text HTML).
+	 * @return string Safe HTML.
+	 */
+	public static function footnote_html( $raw ) {
+		$html = wp_kses(
+			(string) $raw,
+			array(
+				'a'      => array(
+					'href'   => true,
+					'target' => true,
+					'rel'    => true,
+				),
+				'strong' => array(),
+				'b'      => array(),
+				'em'     => array(),
+				'i'      => array(),
+				'br'     => array(),
+			)
+		);
+		if ( '' === trim( wp_strip_all_tags( $html ) ) ) {
+			return '';
+		}
+		// Links opening a new tab never pass the opener.
+		$html = preg_replace_callback(
+			'/<a\s[^>]*target="_blank"[^>]*>/i',
+			static function ( $m ) {
+				return false === stripos( $m[0], 'rel=' ) ? str_replace( '<a ', '<a rel="noopener noreferrer" ', $m[0] ) : $m[0];
+			},
+			$html
+		);
+		return '<p>' . $html . '</p>';
+	}
+
+	/**
 	 * Keep only known keys, in the given order; empty means "all".
 	 *
 	 * @param mixed  $raw  Raw list (array or comma string).

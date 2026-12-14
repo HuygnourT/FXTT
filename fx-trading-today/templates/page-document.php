@@ -19,6 +19,7 @@ while ( have_posts() ) :
 		array(
 			'class' => 'method-hero',
 			'extra' => $fxt_parts['hero'],
+			'tag'   => fxt_tt_has_h1( $fxt_parts['hero'] . $fxt_parts['body'] ) ? 'p' : 'h1',
 			'after' => static function () {
 				fxt_tt_the_byline();
 			},

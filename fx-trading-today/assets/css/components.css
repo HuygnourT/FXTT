@@ -923,6 +923,13 @@ a.source-tag[href]::after { content: " \2197"; }
 .cost-calc__footnote > * + * { margin-top: var(--space-2); }
 .cost-calc__footnote a:not(.source-tag) { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
 
+/* Comparison footnote (1.5.1): editable text under the comparison table. */
+.cmp-footer__note p { margin: 0; }
+.cmp-footer__note a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
+.cmp-footnote--editor { margin-top: var(--space-3); }
+/* Empty cell kept for alignment when one broker has no data in a row. */
+.cmp__na { display: inline-block; min-width: 1px; }
+
 /* Phones: one card per account type, each value with its own label. */
 @media (max-width: 719px) {
   .cost-calc .table-scroll { overflow: visible; border: 0; background: transparent; }

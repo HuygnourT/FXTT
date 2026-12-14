@@ -124,6 +124,34 @@ final class Schema {
 	}
 
 	/**
+	 * Page SEO fields (1.5.1): H1, SEO title and meta description of Pages.
+	 *
+	 * @return array
+	 */
+	public static function page_seo() {
+		return array(
+			'fxt_h1'               => array(
+				'type'        => 'text',
+				'label'       => __( 'H1 (visible page heading)', 'fxt-core' ),
+				'help'        => __( 'The main heading shown on the page. Empty: the page title. On the homepage it replaces the text of the hero heading. Each page keeps one H1.', 'fxt-core' ),
+			),
+			'fxt_seo_title'        => array(
+				'type'        => 'text',
+				'label'       => __( 'SEO title', 'fxt-core' ),
+				'help'        => __( 'The browser tab and search result title (<title>). Empty: "{H1} - site name". Recommended: about 50 to 60 characters. When an SEO plugin manages titles, the plugin\'s title is kept.', 'fxt-core' ),
+				'counter'     => array( 50, 60 ),
+			),
+			'fxt_meta_description' => array(
+				'type'        => 'textarea',
+				'label'       => __( 'Meta description', 'fxt-core' ),
+				'help'        => __( 'Plain text for search results, written for this page. Recommended: about 150 to 160 characters. Output as <meta name="description">; not shown on the page. Empty: no description tag. When an SEO plugin manages meta descriptions, the plugin\'s own tag is kept and this one is not added.', 'fxt-core' ),
+				'single_line' => true,
+				'counter'     => array( 150, 160 ),
+			),
+		);
+	}
+
+	/**
 	 * Post types that show the author line in their header.
 	 *
 	 * @return string[]

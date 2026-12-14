@@ -149,6 +149,7 @@ final class Content_Types {
 	public static function register_meta() {
 		self::register_set( 'post', Schema::broker(), self::BROKER );
 		self::register_set( 'post', Schema::evidence(), self::EVIDENCE );
+		self::register_set( 'post', Schema::page_seo(), 'page' );
 		foreach ( Schema::byline_types() as $post_type ) {
 			self::register_set( 'post', Schema::byline(), $post_type );
 		}

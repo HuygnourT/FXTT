@@ -50,8 +50,17 @@
 		widget.setAttribute( 'aria-busy', 'true' );
 		core.render( 'compare', { mode: s.mode, slots: s.slots, brokers: s.brokers.join( ',' ), all: s.all ? 1 : 0, sync: s.sync ? 1 : 0, rows: s.rows, groups: s.groups }, s.base )
 			.then( ( html ) => {
+				// The Comparison footnote is a block setting: keep the one on the page.
+				const oldNote = inner.querySelector( '[data-cmp-note]' );
+				const noteHtml = oldNote ? oldNote.innerHTML : '';
+				const noteHidden = oldNote ? oldNote.hidden : true;
 				inner.outerHTML = html;
 				const fresh = widget.querySelector( '[data-fxt-compare]' );
+				const freshNote = fresh ? fresh.querySelector( '[data-cmp-note]' ) : null;
+				if ( freshNote && oldNote ) {
+					freshNote.innerHTML = noteHtml;
+					freshNote.hidden = noteHidden;
+				}
 				enhance( fresh );
 				if ( s.sync ) {
 					syncUrl( s );

@@ -11,7 +11,7 @@
 	const el = wp.element.createElement;
 	const { __ } = wp.i18n;
 	const { registerBlockType } = wp.blocks;
-	const { InspectorControls, useBlockProps, InnerBlocks } = wp.blockEditor;
+	const { InspectorControls, useBlockProps, InnerBlocks, RichText } = wp.blockEditor;
 	const { PanelBody, RangeControl, SelectControl, TextControl, ToggleControl, CheckboxControl, Button, Disabled, Spinner } = wp.components;
 	const ServerSideRender = wp.serverSideRender;
 	const { useSelect } = wp.data;
@@ -556,10 +556,23 @@
 						null,
 						el( ServerSideRender, {
 							block: name,
-							attributes: props.attributes,
+							// The footnote is edited in place below, not in the preview.
+							attributes: 'fxt/broker-compare' === name ? Object.assign( {}, props.attributes, { footnote: '' } ) : props.attributes,
 							urlQueryArgs: postId ? { post_id: postId } : {},
 						} )
-					)
+					),
+					// 1.5.1: Comparison footnote, edited right below the table.
+					'fxt/broker-compare' === name
+						? el( RichText, {
+							tagName: 'p',
+							className: 'cmp-footer__note cmp-footnote--editor',
+							value: props.attributes.footnote || '',
+							onChange: ( v ) => props.setAttributes( { footnote: v } ),
+							allowedFormats: [ 'core/bold', 'core/italic', 'core/link' ],
+							placeholder: __( 'Comparison footnote (optional): shown below the table. Links, bold and italic allowed.', 'fxt-core' ),
+							'aria-label': __( 'Comparison footnote', 'fxt-core' ),
+						} )
+						: null
 				);
 			},
 			save: () => null,

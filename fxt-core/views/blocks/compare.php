@@ -12,6 +12,7 @@
  *     all:      bool,
  *     sync:     bool  whether JS mirrors the selection in the page URL
  *     base_url: string URL of the page holding the widget (links and form action)
+ *     footnote: string safe HTML of the Comparison footnote ('' = none)
  * }
  * @package FXT\Core
  */
@@ -65,6 +66,49 @@ $pay     = static function ( $key ) {
 $text    = static function ( $value ) {
 	return fxt_core_text( $value );
 };
+// 1.5.1: a broker without data in a row that other brokers fill keeps the
+// column aligned with an empty cell (named for screen readers).
+$blank    = '<span class="cmp__na"><span class="u-visually-hidden">' . esc_html__( 'No data', 'fxt-core' ) . '</span></span>';
+$verified = static function ( $b ) use ( $code ) {
+	return '' !== $code && Repository::entity_is_verified( $b, $code );
+};
+// Regulation field of the country's legal entity, only when that data is verified.
+$reg_value = static function ( $b, $field ) use ( $entity, $verified ) {
+	return $verified( $b ) ? trim( (string) $entity( $b )[ $field ] ) : '';
+};
+$reg_cell = static function ( $field ) use ( $reg_value, $blank ) {
+	return static function ( $b ) use ( $reg_value, $blank, $field ) {
+		$value = $reg_value( $b, $field );
+		return '' === $value ? $blank : esc_html( $value );
+	};
+};
+$reg_show = static function ( $field ) use ( $reg_value ) {
+	return static function ( $brokers ) use ( $reg_value, $field ) {
+		foreach ( $brokers as $b ) {
+			if ( '' !== $reg_value( $b, $field ) ) {
+				return true;
+			}
+		}
+		return false;
+	};
+};
+// Local payment methods of the country (Broker data: tested residents).
+$local_value = static function ( $b ) use ( $row ) {
+	$r = $row( $b );
+	return isset( $r['local_payments'] ) ? trim( (string) $r['local_payments'] ) : '';
+};
+$local_cell = static function ( $b ) use ( $local_value, $blank ) {
+	$value = $local_value( $b );
+	return '' === $value ? $blank : esc_html( $value );
+};
+$local_show = static function ( $brokers ) use ( $local_value ) {
+	foreach ( $brokers as $b ) {
+		if ( '' !== $local_value( $b ) ) {
+			return true;
+		}
+	}
+	return false;
+};
 
 // Platform and account rows follow the taxonomy terms (no fixed list).
 $platform_rows = array();
@@ -85,9 +129,27 @@ $preview_rows = array(
 		return '' === $code ? $pick : fxt_core_badge( 'availability', Repository::availability( $b, $code ) );
 	} ),
 	/* translators: %s: country */
-	'regulator'    => array( sprintf( __( 'Regulator for %s', 'fxt-core' ), $country ), static function ( $b ) use ( $regulator, $code, $pick ) {
-		return '' === $code ? $pick : $regulator( $b );
-	} ),
+	'regulator'    => array(
+		sprintf( __( 'Regulator for %s', 'fxt-core' ), $country ),
+		static function ( $b ) use ( $regulator, $code, $pick, $verified, $blank ) {
+			if ( '' === $code ) {
+				return $pick;
+			}
+			return $verified( $b ) ? $regulator( $b ) : $blank;
+		},
+		// Hidden when no compared broker has verified data for the country.
+		static function ( $brokers ) use ( $code, $verified ) {
+			if ( '' === $code ) {
+				return true;
+			}
+			foreach ( $brokers as $b ) {
+				if ( $verified( $b ) ) {
+					return true;
+				}
+			}
+			return false;
+		},
+	),
 	'deposit'      => array( __( 'Minimum deposit', 'fxt-core' ), static function ( $b ) {
 		return esc_html( fxt_core_min_deposit( $b ) );
 	} ),
@@ -98,10 +160,7 @@ $preview_rows = array(
 		return $text( implode( ', ', fxt_core_platform_names( $b ) ) );
 	} ),
 	/* translators: %s: ISO country code */
-	'local'        => array( sprintf( __( 'Local payments (%s)', 'fxt-core' ), $code ), static function ( $b ) use ( $row, $text ) {
-		$r = $row( $b );
-		return $text( isset( $r['local_payments'] ) ? $r['local_payments'] : '' );
-	} ),
+	'local'        => array( sprintf( __( 'Local payments (%s)', 'fxt-core' ), $code ), $local_cell, $local_show ),
 	'researched'   => array( __( 'Countries researched', 'fxt-core' ), static function ( $b ) {
 		/* translators: 1: researched, 2: total */
 		return esc_html( sprintf( __( '%1$d of %2$d', 'fxt-core' ), count( Repository::tested_markets( $b ) ), count( Repository::researched_markets() ) ) );
@@ -117,9 +176,21 @@ $groups = array(
 			array( __( 'Review status', 'fxt-core' ), static function ( $b ) {
 				return fxt_core_badge( 'status', $b['status'] );
 			} ),
-			array( __( 'Founded', 'fxt-core' ), static function ( $b ) {
-				return fxt_core_unverified( $b['founded'], false );
-			} ),
+			// 1.5.1: founding year from Broker data: research summary ("Founded").
+			array(
+				__( 'Founded', 'fxt-core' ),
+				static function ( $b ) use ( $blank ) {
+					return '' === trim( (string) $b['founded'] ) ? $blank : esc_html( $b['founded'] );
+				},
+				static function ( $brokers ) {
+					foreach ( $brokers as $b ) {
+						if ( '' !== trim( (string) $b['founded'] ) ) {
+							return true;
+						}
+					}
+					return false;
+				},
+			),
 			array( __( 'Minimum deposit', 'fxt-core' ), static function ( $b ) {
 				return esc_html( fxt_core_min_deposit( $b ) );
 			} ),
@@ -130,21 +201,18 @@ $groups = array(
 		__( 'Regulation', 'fxt-core' ),
 		true,
 		array(
-			array( __( 'Legal entity', 'fxt-core' ), static function ( $b ) use ( $entity, $text ) {
-				return $text( $entity( $b )['name'] );
-			} ),
-			array( __( 'Regulator', 'fxt-core' ), static function ( $b ) use ( $regulator ) {
-				return $regulator( $b );
-			} ),
-			array( __( 'Licence', 'fxt-core' ), static function ( $b ) use ( $entity, $text ) {
-				return $text( $entity( $b )['licence'] );
-			} ),
-			array( __( 'Jurisdiction', 'fxt-core' ), static function ( $b ) use ( $entity, $text ) {
-				return $text( $entity( $b )['jurisdiction'] );
-			} ),
-			array( __( 'Client protection', 'fxt-core' ), static function ( $b ) use ( $entity, $text ) {
-				return $text( $entity( $b )['protection'] );
-			} ),
+			// 1.5.1: country rows only with verified regulatory data (Repository::entity_is_verified()).
+			array( __( 'Legal entity', 'fxt-core' ), $reg_cell( 'name' ), $reg_show( 'name' ) ),
+			array(
+				__( 'Regulator', 'fxt-core' ),
+				static function ( $b ) use ( $regulator, $reg_value, $blank ) {
+					return '' === $reg_value( $b, 'regulator' ) ? $blank : $regulator( $b );
+				},
+				$reg_show( 'regulator' ),
+			),
+			array( __( 'Licence', 'fxt-core' ), $reg_cell( 'licence' ), $reg_show( 'licence' ) ),
+			array( __( 'Jurisdiction', 'fxt-core' ), $reg_cell( 'jurisdiction' ), $reg_show( 'jurisdiction' ) ),
+			array( __( 'Client protection', 'fxt-core' ), $reg_cell( 'protection' ), $reg_show( 'protection' ) ),
 			array( __( 'Group regulators', 'fxt-core' ), static function ( $b ) {
 				return fxt_core_regulators( $b['regulators'], 3 );
 			} ),
@@ -205,38 +273,36 @@ $groups = array(
 			array( __( 'Bank transfer', 'fxt-core' ), $pay( 'bank' ) ),
 			array( __( 'Cards', 'fxt-core' ), $pay( 'cards' ) ),
 			array( __( 'E-wallets', 'fxt-core' ), $pay( 'ewallets' ) ),
-			array( __( 'Local payments', 'fxt-core' ), $preview_rows['local'][1] ),
+			array( __( 'Local payments', 'fxt-core' ), $local_cell, $local_show ),
 			array( __( 'Crypto', 'fxt-core' ), $pay( 'crypto' ) ),
 		),
 	),
+	// 1.5.1: research across all published Test Evidence of each broker (no
+	// country in the heading); counts follow the "methods tested" rule.
 	'research'   => array(
 		__( 'Research', 'fxt-core' ),
-		true,
+		false,
 		array(
-			array( __( 'Last tested', 'fxt-core' ), static function ( $b ) use ( $row ) {
-				$r = $row( $b );
-				return empty( $r['last_tested'] ) ? '<span class="muted">' . esc_html__( 'Not tested', 'fxt-core' ) . '</span>' : esc_html( fxt_core_date( $r['last_tested'] ) );
+			array( __( 'Last tested', 'fxt-core' ), static function ( $b ) {
+				$t = Repository::test_counts( $b );
+				return '' === $t['last'] ? '<span class="muted">' . esc_html__( 'Not tested', 'fxt-core' ) . '</span>' : esc_html( fxt_core_date( $t['last'] ) );
 			} ),
-			array( __( 'Deposit tested', 'fxt-core' ), static function ( $b ) use ( $row ) {
-				$r = $row( $b );
-				return fxt_core_badge( 'test', isset( $r['deposit'] ) ? (string) $r['deposit'] : '' );
+			array( __( 'Deposit tested', 'fxt-core' ), static function ( $b ) {
+				$n = Repository::test_counts( $b )['deposit'];
+				/* translators: %d: number of payment methods */
+				return $n ? esc_html( sprintf( _n( '%d method', '%d methods', $n, 'fxt-core' ), $n ) ) : '<span class="muted">' . esc_html__( 'None yet', 'fxt-core' ) . '</span>';
 			} ),
-			array( __( 'Withdrawal tested', 'fxt-core' ), static function ( $b ) use ( $row ) {
-				$r = $row( $b );
-				return fxt_core_badge( 'test', isset( $r['withdrawal'] ) ? (string) $r['withdrawal'] : '' );
+			array( __( 'Withdrawal tested', 'fxt-core' ), static function ( $b ) {
+				$n = Repository::test_counts( $b )['withdrawal'];
+				/* translators: %d: number of payment methods */
+				return $n ? esc_html( sprintf( _n( '%d method', '%d methods', $n, 'fxt-core' ), $n ) ) : '<span class="muted">' . esc_html__( 'None yet', 'fxt-core' ) . '</span>';
 			} ),
-			array( __( 'Country tests available', 'fxt-core' ), static function ( $b ) use ( $code ) {
-				$codes = Repository::tested_markets( $b );
-				if ( ! $codes ) {
+			array( __( 'Test Evidence', 'fxt-core' ), static function ( $b ) use ( $code ) {
+				$evidence = Repository::evidence_page( $b['id'], $code );
+				if ( ! $evidence ) {
 					return '<span class="muted">' . esc_html__( 'None yet', 'fxt-core' ) . '</span>';
 				}
-				$evidence = Repository::evidence_for( $b['id'], $code );
-				$out      = esc_html( implode( ', ', $codes ) );
-				if ( $evidence ) {
-					/* translators: %s: ISO country code */
-					$out .= '<br><a class="cmp__evidence" href="' . esc_url( $evidence['url'] ) . '">' . esc_html( sprintf( __( 'View %s evidence', 'fxt-core' ), $code ) ) . '</a>';
-				}
-				return $out;
+				return '<a class="cmp__evidence" href="' . esc_url( $evidence['url'] ) . '">' . esc_html__( 'View Test Evidence', 'fxt-core' ) . '<span class="u-visually-hidden">: ' . esc_html( $b['name'] ) . '</span></a>';
 			} ),
 		),
 	),
@@ -247,6 +313,26 @@ $row_keys     = isset( $args['rows'] ) ? (array) $args['rows'] : array_keys( $pr
 $group_keys   = isset( $args['groups'] ) ? (array) $args['groups'] : array_keys( $groups );
 $preview_rows = array_intersect_key( array_replace( array_flip( $row_keys ), $preview_rows ), array_flip( $row_keys ) );
 $groups       = array_intersect_key( array_replace( array_flip( $group_keys ), $groups ), array_flip( $group_keys ) );
+
+// 1.5.1: rows with a visibility rule (third item) are left out when no
+// compared broker has data for them; groups left without rows are dropped.
+$keep = static function ( array $rows ) use ( $brokers ) {
+	return array_values(
+		array_filter(
+			$rows,
+			static function ( $r ) use ( $brokers ) {
+				return ! isset( $r[2] ) || call_user_func( $r[2], $brokers );
+			}
+		)
+	);
+};
+$preview_rows = $keep( $preview_rows );
+foreach ( $groups as $gid => $group ) {
+	$groups[ $gid ][2] = $keep( $group[2] );
+	if ( ! $groups[ $gid ][2] ) {
+		unset( $groups[ $gid ] );
+	}
+}
 
 $cell = static function ( $render, $b ) {
 	// Every renderer returns escaped HTML.
@@ -422,7 +508,13 @@ $cell = static function ( $render, $b ) {
 	<?php endif; ?>
 
 	<div class="cmp-footer">
-		<p class="cmp-footer__note"><?php esc_html_e( 'Costs are averages from our test sessions, not advertised minimums. Source labels show whether a fact was tested by us, verified at source or stated by the broker.', 'fxt-core' ); ?></p>
+		<?php
+		// 1.5.1: editable Comparison footnote (block setting; hidden when empty).
+		// A refresh through the REST route has no footnote: compare.js keeps the
+		// one already on the page.
+		$note = isset( $args['footnote'] ) ? (string) $args['footnote'] : '';
+		?>
+		<div class="cmp-footer__note" data-cmp-note<?php echo '' === $note ? ' hidden' : ''; ?>><?php echo $note; // phpcs:ignore WordPress.Security.EscapeOutput -- Blocks::footnote_html(). ?></div>
 		<div class="cmp-footer__actions">
 			<?php if ( ! $show_all ) : ?>
 				<a class="btn btn--secondary" href="<?php echo esc_url( add_query_arg( array( 'brokers' => implode( ',', $selected ), 'all' => 1 ), $here ) ); ?>" data-cmp-all><?php esc_html_e( 'Compare All Brokers', 'fxt-core' ); ?></a>

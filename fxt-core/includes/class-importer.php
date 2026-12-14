@@ -640,6 +640,13 @@ final class Importer {
 			if ( $id ) {
 				$this->pages[ $page['key'] ] = $id;
 				update_post_meta( $id, '_wp_page_template', $page['template'] );
+				// 1.5.1: page H1, SEO title and meta description (sample texts).
+				$seo = isset( $page['seo'] ) && is_array( $page['seo'] ) ? $page['seo'] : array();
+				foreach ( array( 'h1' => 'fxt_h1', 'seo_title' => 'fxt_seo_title', 'meta_description' => 'fxt_meta_description' ) as $from => $key ) {
+					if ( ! empty( $seo[ $from ] ) ) {
+						update_post_meta( $id, $key, wp_slash( sanitize_text_field( $seo[ $from ] ) ) );
+					}
+				}
 			}
 		}
 	}
@@ -701,6 +708,43 @@ final class Importer {
 		}
 		/* translators: %d: number of articles */
 		$this->log[] = sprintf( __( '%d articles', 'fxt-core' ), count( $posts ) );
+	}
+
+	/**
+	 * Replace references to one theme pattern (<!-- wp:pattern {"slug":...} /-->)
+	 * in stored content with the pattern's blocks (1.5.1). A revision keeps
+	 * each previous version.
+	 *
+	 * @param string $slug Pattern slug.
+	 * @return bool False when references exist but the pattern is not available.
+	 */
+	public static function expand_pattern_references( $slug ) {
+		global $wpdb;
+		$needle = '<!-- wp:pattern {"slug":"' . $slug . '"} /-->';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type NOT IN ('revision','attachment') AND post_status NOT IN ('trash','auto-draft') AND post_content LIKE %s", '%' . $wpdb->esc_like( $needle ) . '%' ) );
+		if ( ! $ids ) {
+			return true;
+		}
+		$registry = \WP_Block_Patterns_Registry::get_instance();
+		if ( ! $registry->is_registered( $slug ) ) {
+			return false;
+		}
+		$pattern = $registry->get_registered( $slug );
+		$blocks  = isset( $pattern['content'] ) ? trim( (string) $pattern['content'] ) : '';
+		if ( '' === $blocks ) {
+			return false;
+		}
+		foreach ( $ids as $id ) {
+			$content = (string) get_post_field( 'post_content', $id, 'raw' );
+			if ( function_exists( 'wp_save_post_revision' ) && wp_revisions_enabled( get_post( $id ) ) ) {
+				wp_save_post_revision( $id );
+			}
+			// Direct update: content is kept as is (no kses for visitors' requests), dates unchanged.
+			$wpdb->update( $wpdb->posts, array( 'post_content' => str_replace( $needle, $blocks, $content ) ), array( 'ID' => (int) $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			clean_post_cache( (int) $id );
+		}
+		return true;
 	}
 
 	/**

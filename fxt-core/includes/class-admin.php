@@ -37,6 +37,10 @@ final class Admin {
 				'fxt-markets'   => array( __( 'Broker data: tested residents', 'fxt-core' ), array( 'fxt_markets' ) ),
 				'fxt-sources'   => array( __( 'Broker data: sources', 'fxt-core' ), array( 'fxt_sources' ) ),
 			),
+			// 1.5.1: Pages (homepage, About and every other page).
+			'page'                  => array(
+				'fxt-page-seo' => array( __( 'Page: H1, SEO title and meta description', 'fxt-core' ), array( 'fxt_h1', 'fxt_seo_title', 'fxt_meta_description' ) ),
+			),
 			Content_Types::EVIDENCE => array(
 				'fxt-test'      => array( __( 'Evidence: test details', 'fxt-core' ), array( 'fxt_broker_id', 'fxt_market', 'fxt_status', 'fxt_period', 'fxt_account_label' ) ),
 				'fxt-summary'   => array( __( 'Evidence: summary and timeline', 'fxt-core' ), array( 'fxt_summary', 'fxt_timeline' ) ),
@@ -44,6 +48,19 @@ final class Admin {
 				'fxt-more-tests' => array( __( 'Evidence: spread, execution and customer support tests', 'fxt-core' ), array( 'fxt_spread_tests', 'fxt_execution_tests', 'fxt_support_tests' ) ),
 			),
 		);
+	}
+
+	/**
+	 * Field schema of a post type with meta boxes.
+	 *
+	 * @param string $post_type Post type.
+	 * @return array
+	 */
+	private static function schema_for( $post_type ) {
+		if ( Content_Types::BROKER === $post_type ) {
+			return Schema::broker();
+		}
+		return 'page' === $post_type ? Schema::page_seo() : Schema::evidence();
 	}
 
 	/**
@@ -103,7 +120,7 @@ final class Admin {
 		}
 
 		foreach ( self::boxes() as $post_type => $boxes ) {
-			$schema = Content_Types::BROKER === $post_type ? Schema::broker() : Schema::evidence();
+			$schema = self::schema_for( $post_type );
 			$first  = true;
 			foreach ( $boxes as $id => $box ) {
 				add_meta_box(
@@ -231,7 +248,7 @@ final class Admin {
 			return;
 		}
 
-		$schema = Content_Types::BROKER === $post->post_type ? Schema::broker() : Schema::evidence();
+		$schema = self::schema_for( $post->post_type );
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized per field below.
 		$input = isset( $_POST['fxt_meta'] ) && is_array( $_POST['fxt_meta'] ) ? wp_unslash( $_POST['fxt_meta'] ) : array();
 
@@ -657,7 +674,7 @@ final class Admin {
 	public static function assets( $hook ) {
 		$screen = get_current_screen();
 		$ours   = $screen && (
-			in_array( $screen->post_type, array( Content_Types::BROKER, Content_Types::EVIDENCE ), true )
+			in_array( $screen->post_type, array( Content_Types::BROKER, Content_Types::EVIDENCE, 'page' ), true )
 			|| in_array( $screen->taxonomy, array( Content_Types::MARKET, Content_Types::PLATFORM ), true )
 			|| in_array( $hook, array( 'profile.php', 'user-edit.php', 'settings_page_fxt-settings', 'appearance_page_fxt-demo' ), true )
 		);

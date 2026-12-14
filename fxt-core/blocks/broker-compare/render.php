@@ -25,6 +25,8 @@ $fxt_state = Blocks::compare_state( $attributes );
 			'rows'     => Blocks::compare_keys( $attributes['rows'], 'rows' ),
 			'groups'   => Blocks::compare_keys( $attributes['groups'], 'groups' ),
 			'base_url' => Blocks::base_url(),
+			// 1.5.1: Comparison footnote (block setting), right below the table.
+			'footnote' => Blocks::footnote_html( isset( $attributes['footnote'] ) ? $attributes['footnote'] : '' ),
 		)
 	);
 	?>

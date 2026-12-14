@@ -2280,7 +2280,11 @@
 			"slug": "home",
 			"title": "Home",
 			"excerpt": "",
-			"template": "default"
+			"template": "default",
+			"seo": {
+				"seo_title": "Forex Broker Reviews, Comparisons and Test Evidence - FX Trading Today",
+				"meta_description": "Sample data. Independent Forex broker research by country: legal entities, observed costs, payment tests and dated evidence, so you can check a broker before you deposit."
+			}
 		},
 		{
 			"key": "directory",
@@ -2294,7 +2298,11 @@
 			"slug": "compare-brokers",
 			"title": "Compare brokers",
 			"excerpt": "Choose up to four brokers, or compare all of them. Regulation, payment and test rows show the conditions for the country you select, because the same brand can offer different terms in different markets.",
-			"template": "templates/page-wide.php"
+			"template": "templates/page-wide.php",
+			"seo": {
+				"h1": "Compare Forex brokers",
+				"meta_description": "Sample data. Compare Forex brokers side by side: costs, platforms, accounts, payment options and test evidence, with regulation shown for the country you select."
+			}
 		},
 		{
 			"key": "evidence",
@@ -2322,7 +2330,10 @@
 			"slug": "about",
 			"title": "About FX Trading Today",
 			"excerpt": "Independent Forex broker research for traders in Southeast Asia.",
-			"template": "default"
+			"template": "default",
+			"seo": {
+				"meta_description": "Sample data. Who researches the brokers on FX Trading Today, how the work is funded and how we keep commercial relationships out of ratings and test results."
+			}
 		},
 		{
 			"key": "contact",
