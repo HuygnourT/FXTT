@@ -799,7 +799,6 @@ final class Importer {
 			'banner_enabled'   => true,
 			'banner_text'      => __( 'Prototype. Broker names are placeholders. Ratings, entities, regulators, costs and test results are sample data, not verified research.', 'fxt-core' ),
 			'sample_labels'    => true,
-			'default_market'   => 'VN',
 			'header_cta_label' => __( 'Find a Broker', 'fxt-core' ),
 			'header_cta_url'   => $this->url( 'directory' ),
 			'footer_tagline'   => __( 'Independent Forex broker research for traders in Southeast Asia.', 'fxt-core' ),

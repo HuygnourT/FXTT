@@ -45,6 +45,12 @@ The importer:
 | Directory "Minimum deposit" filter amounts | Settings > FX Trading Today > General > Minimum deposit filter | Directory |
 | **Broker Reviews filter text**: filter labels, placeholders, descriptions, order, show/hide, option names, panel title, sort labels, result heading, result note, empty-result text, clear buttons | **Settings > FX Trading Today > Broker Reviews filters**. Placeholders `{count}` and `{country}`; empty fields use the default wording | Broker Reviews page only. Broker data, filter keys and filtering logic never change with these labels |
 | **Country context on reviews** (heading, description, "Change country" link, accepting / accepting without entity / not accepting / unknown messages) and the default **Trader verdict for countries not accepted** | **Settings > FX Trading Today > Review page**. Placeholders `{broker}`, `{country}`, `{entity}`, `{regulator}`, `{jurisdiction}` | Country context box and verdict on every review |
+| **No country selected** (1.4.9): heading, message (e.g. "Select your country to check if this broker accepts residents from your location."), button text, and the status labels **Accepting residents / Not accepting residents / Unknown** | **Settings > FX Trading Today > Review page** (section "Country context"). Placeholder `{broker}` | Country box on every review, compare page, quick facts, "Brokers available in your country" block |
+| **Test Evidence pages: methodology link (link 2)** (1.5.0): small label (default "Methodology") and link text (default "How we run payment tests") | **Settings > FX Trading Today > General**, "Test Evidence pages: methodology link". Empty = default. The address stays the Research Methodology page, section `#testing` | End of every Test Evidence page |
+| **XML sitemap** (1.5.0): on / off | **Settings > FX Trading Today > General** > "XML sitemap at /sitemap_index.xml" | `/sitemap_index.xml`, `robots.txt` |
+| **Hide one page from search engines** (1.5.0) | Editor sidebar, **Summary** panel: "Hide from search engines" | That page: `noindex, follow` and left out of the sitemap |
+| **Countries on the Test Evidence index** (1.5.0, hidden by default) | Edit the Test Evidence page > select the "Test evidence index" block > sidebar "Show countries" | Test Evidence index |
+| **Content export / import** (1.4.9): copy all content from production to staging | **Tools > Content export / import** (administrators) | The whole site that receives the file |
 | Country-specific messages (all brokers in one country) | Broker Reviews > Countries > *country*: "Country context: …" (3 fields) | Overrides the Settings defaults for that country |
 | Broker + country message and **Trader verdict for this country** | Broker Reviews > *broker* > Broker data: tested residents > *country*: "Country context message", "Trader verdict for this country" | Highest priority for that broker and country |
 | Sections hidden when residents are not accepted | Gutenberg: wrap them in the **Country eligibility section** block (demo: Regulation and client protection, Deposit and withdrawal) | Review body |
@@ -53,7 +59,7 @@ The importer:
 | Author: name, photo, role, short/long bio, expertise, figures, principles, disclosure, **profile links** | Users > *user* > section "FX Trading Today author profile" | Bylines, author boxes, author page, Query Loop bylines, structured data |
 | Header menu, mega menu, footer columns | Appearance > Menus | Header, mobile drawer, footer |
 | Header button, banner, risk warning, affiliate disclosure, key pages | Settings > FX Trading Today | Header, footer, links in blocks |
-| Section copy (hero, how it works, independence…) | Gutenberg: Pages > *page* | — |
+| Section copy (hero, how it works, independence…) | Gutenberg: Pages > *page* | - |
 | **Account types**: fields (add, remove, rename, reorder, type), values per account, row source label, **calculator values per 1.00 lot: spread cost and round-turn commission for EUR/USD and XAU/USD, Unit** | Broker Reviews > *broker* > **Broker data: account types** (box "Trading cost calculator: cost per 1.00 lot" in each account type) | Account types table, Quick Facts account list, Trading cost calculator |
 | **Legal entity per country**: "Countries served (ISO codes) or key" of each legal entity, e.g. `VN,TH,ID` | Broker Reviews > *broker* > **Broker data: legal entities** | Quick Facts "Legal entity for {Country}", country message, client protection note |
 | Which account fields the frontend table shows, their order, first column heading | **Broker data: account types display options** (box right below) | Account types table |
@@ -100,7 +106,7 @@ On pages that use the theme's templates, consecutive blocks at the **top** of th
 | Evidence data | One section of a test (1.4.4: + Spread tests, Execution tests, Customer support tests, each with its own heading, hidden when empty) | Section |
 | Evidence snapshot | Key results for one broker in one country (homepage audience card) | Broker, country |
 | Score weights | Score categories (bars or table) | Display style |
-| Broker directory | Search + filters + sort | — |
+| Broker directory | Search + filters + sort | - |
 | Test evidence index | Published evidence + tests in progress | All countries (with country filter) or only the selected country; headings; show/hide in progress |
 | Post byline | Author + role + date + read time (inside Query Loop) | Show role, text before the date, read-time format |
 | Trading cost calculator | LOT input (default 1.00, min 0.01, steps of 0.01) + spread cost, round-turn commission and total for EUR/USD and XAU/USD of every account type, recalculated as the visitor types | Title, broker (optional) |
@@ -275,9 +281,72 @@ Upgrading from 1.3: brokers keep working without re-saving. Until a broker is sa
 - Demo: Exness has a sample Affiliate URL (example.com) and a Source label block with two labels; every review has an Affiliate CTA block (shown only where an Affiliate URL exists); Exness Vietnam evidence has six generated sample images per instrument, clearly marked "Sample data, not a real screenshot". Removing the demo deletes them.
 - Theme and plugin version 1.4.8.
 
+## 3m. Version 1.4.9 rules
+
+- **Test Evidence pages show no country field**: the "Other test countries for {broker}" chips below the meta strip are gone. The meta strip keeps Account type, Research status and Tested by. The country of each evidence set stays in admin unchanged (no record is modified). The evidence title and intro are the editor's own text and show as written.
+- **No country selected by default**:
+  - A first visit shows no country: the header chip reads "Country" (dashed border; globe only on phones), nothing is preselected (no Vietnam, no location lookup).
+  - Review: the country box shows the heading, the message and a **Select your country** button (all editable in Settings > FX Trading Today > Review page; `{broker}` allowed in the message). Default message (1.5.0): "Select your country to check whether this broker accepts residents from your country."
+  - After a choice (country selector, `?country=XX`), the box shows **Accepting residents**, **Not accepting residents** or **Unknown** (broker without an accepting list), followed by that country's message; country sections, quick facts, verdict and other country-dependent parts follow the choice. The choice is kept across pages (cookie `fxt_country`) as before.
+  - Compare page, quick facts and the "Brokers available in your country" block ask the visitor to select a country instead of showing data for a default one.
+  - The setting "Default country" was removed from the settings page: it is no longer used. No content or other setting is touched.
+- **Content export / import** (Tools > Content export / import, administrators only; detailed steps in section 3n).
+- Theme and plugin version 1.4.9.
+
+## 3n. Copying production content to staging (Content export / import)
+
+Both sites need FX Trading Today 1.4.9 (theme and plugin). Content is copied from the site where you click **Export** to the site where you **Import**.
+
+1. **On production**: Tools > Content export / import > **Export all content**. The progress bar runs while the file is built (in steps, so large sites do not time out). Click **Download the export file** (`fxt-content-export-<site>-<date>.zip`). Exporting changes nothing on production.
+2. **On staging**: Tools > Content export / import > choose the file > **Upload and preview** (uploaded in parts, so the server's upload limit does not matter; up to 4 GB).
+3. Read the **preview**: how many records will be **created**, **updated** or **skipped** (unchanged), records **changed on staging since the last import**, and items that exist **only on staging** (kept). "Show every record" lists them all.
+4. Options:
+   - **Update existing content** (on by default): records already on staging get the production version. Off: only new records are added, nothing on staging is overwritten.
+   - **Also import FX Trading Today settings, menu locations, logo and front page** (on by default).
+   - **Move staging-only items to the Trash** (off by default; only with this box ticked).
+   - Overwriting needs the confirmation box ticked; **Import now** stays disabled until then.
+5. The import runs in steps with a progress bar. At the end: summary, **Download the import log**, **Roll back this import**.
+
+What the file contains: posts, pages, Broker Reviews, Test Evidence, menus, reusable blocks and every other content type (with status, slug, publication and modification dates, Gutenberg content, all custom fields: broker data, account types, accepting countries, legal entities, score breakdown, sources, evidence data, source labels...), categories, tags and the plugin's taxonomies (countries with their messages, regulators, platforms, account types), authors with their profile, FX Trading Today settings (score weights, source labels, country texts, key pages...), menu locations, logo, front page, and the media files the content uses (with their sizes). Tick "Include the whole Media Library" to add unused files too.
+
+How it stays safe:
+- **No duplicates**: each record carries a stable export identifier. A repeated import updates the same post, media file and term; an unchanged record is skipped. The first import onto a site that is a copy of production matches records by their WordPress GUID and date, then by address (slug). Meta is replaced, never appended.
+- **IDs and links**: post, media, author, term and menu IDs are remapped (featured images, galleries, evidence images, the broker of an evidence set, Broker Reviews block broker IDs, image blocks and `wp-image-N` classes, menu items, key pages, front page, author photos). Production addresses become staging addresses (also inside JSON); other addresses, affiliate links and sources are kept. A host is only replaced as a whole (`prod.com` never matches `prod.com.example`).
+- **Media**: a file at the same path with different content on staging is never overwritten; the imported file goes to a `sync-xxxxxxxx` sub-folder and the links follow.
+- **Authors** are matched by login, then e-mail. A missing author is created without a password you know and never as an administrator.
+- **Checks**: administrators only (nonce + `manage_options`); the archive must be an FX Trading Today export; unsafe names (`..`, absolute paths), unexpected files, PHP and other script files, double extensions and abnormal compression are refused before anything changes; every media file must match its type (a script renamed `.png` is not written); data is read as JSON only. Importing a file on the site that made it is refused.
+- **Roll back**: before a record changes, its previous version is saved. Roll back deletes what the import created and restores what it changed or trashed (posts, meta, terms, settings). If an import stops with an error, the message says what failed and Roll back is offered. Logs, export files and roll-back data are kept for 14 days in `wp-content/uploads/fxt-sync/` (blocked from the web), listed under **History**.
+- The import never connects to production; production is only read during the export.
+
+Notes: plugins that store their own data in separate database tables (form entries, SEO plugin tables) are not part of the file. Users other than authors of the exported content are not copied. After an import, clear any page cache on staging.
+
+## 3o. Version 1.5.0 rules
+
+- **Test Evidence index without countries** (privacy of where tests are run):
+  - The "Test evidence index" block no longer shows a country filter, country labels on the cards, a country in the headings, the Country column of "Testing in progress", or `?country=` in its links. `?evidence_country=XX` addresses still open the index (they now show everything).
+  - Cards read "{broker} test evidence" with the number of payment tests and the update date, instead of the post title (titles often name the test country). The evidence pages themselves still show their own title.
+  - Country data stays in admin unchanged. To show countries again on a page, switch on **Show countries** in the block's sidebar.
+  - Other pages keep their country information (reviews, compare, country selector).
+- **Country selector**: unchanged from 1.4.9 (nothing preselected: no IP or browser location, no old default; cookie only after the visitor picks). New default message: "Select your country to check whether this broker accepts residents from your country." A site that still had the old default text stored gets the new one once; a message an administrator wrote is kept.
+- **Link 2 on Test Evidence pages**: small label "Methodology", text "How we run payment tests" (shown together as "Methodology / How we run payment tests"), editable in Settings > FX Trading Today > General. Address and style unchanged.
+- **XML sitemap** (see 3p).
+- **Content export / import**: as in 1.4.9 (section 3n). The new settings and "Hide from search engines" are part of the export.
+- Theme and plugin version 1.5.0.
+
+## 3p. XML sitemap
+
+- **Index**: `/sitemap_index.xml`. **Child sitemaps**: `/post-sitemap.xml`, `/page-sitemap.xml`, `/broker-reviews-sitemap.xml`, `/test-evidence-sitemap.xml` (any other public content type gets its own), then `-sitemap2.xml`, `-sitemap3.xml`... beyond 1000 addresses per file (filter `fxt_sitemap_max_urls`).
+- **Contains**: published content of public types, with its canonical address (permalink) and last modification date. The home page appears once.
+- **Left out**: drafts, pending, scheduled, private and password-protected content, media pages, and noindex content: "Hide from search engines" in the editor (Summary panel; also adds `noindex, follow` to that page), or the noindex setting of Yoast SEO, Rank Math or SEOPress.
+- **Always current**: built from the database on every request, so publishing, editing, trashing or deleting shows up at once (clear a page cache if one stores `.xml` addresses).
+- **Format**: sitemap protocol 0.9, UTF-8, `Content-Type: application/xml; charset=UTF-8`, `X-Robots-Tag: noindex, follow` (the file itself is not a search result).
+- **robots.txt**: adds `Sitemap: https://your-site/sitemap_index.xml` when the site is visible to search engines (Settings > Reading). A physical `robots.txt` file on the server replaces WordPress' virtual one: add the line there by hand.
+- **One sitemap only**: while it is on, the WordPress sitemap is off and `/wp-sitemap.xml` and `/sitemap.xml` redirect (301) to `/sitemap_index.xml`. When Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework or Squirrly provides a sitemap, this one stays off and leaves those addresses to the plugin. Switch it off in Settings > FX Trading Today > General to use the WordPress sitemap.
+- **Permalinks**: with "Post name" or other pretty permalinks the addresses above are used; with plain permalinks the sitemap is at `/?fxt_sitemap=index` (robots.txt points there). Rewrite rules are refreshed automatically after an update or a change of these settings.
+
 ## 4. Country, cache, privacy
 
-- The country is a **preference**: `?country=XX` > cookie `fxt_country` > the default setting. The site **never reads location**.
+- The country is a **preference**: `?country=XX` > cookie `fxt_country`. With neither, **no country is selected** (1.4.9: there is no default country any more). The site **never reads location** and never guesses a country.
 - Changing country on the home page and the compare page refreshes the affected regions through REST (`/wp-json/fxt/v1/render`) without a page reload. Review, evidence and directory pages reload.
 - **Full-page cache** (Varnish, WP Rocket, Cloudflare APO…): the cache must vary on the `fxt_country` cookie, or bypass cache when that cookie exists. Otherwise visitors see the cached country.
 - Compare, directory and the country parameter all work **without JavaScript** (GET forms).
@@ -432,6 +501,35 @@ The per-version suites of 1.1 to 1.4.5 were not available in this build environm
 - **Demo and version**: six labelled sample images not duplicated on re-import, demo blocks, version 1.4.8.
 
 Also on this version: 1.4.7 suite 58/58, 1.4.6 suite 51/51, 1.4.6 additions 21/21, regression smoke suite 13/13 (every demo item valid in Gutenberg, PHP log clean). Checks of earlier suites that read UI texts changed on purpose in 1.4.8 (Source label sidebar, Markdown import page buttons, the demo "Sources:" line) were updated.
+
+## 6n. Acceptance checks (version 1.4.9, WordPress 6.8.3, two sites: production and staging)
+
+62/62 checks:
+- **Evidence page**: no "Other test countries" chips and no Country field; evidence data in admin unchanged.
+- **Country selector**: no country without a cookie (prompt, empty header chip, nothing inferred); compare page asks for a country; edited prompt from Settings shown with `{broker}`; Thailand chosen in the dialog shows "Accepting residents" without reload and is kept on the next page; Afghanistan shows "Not accepting residents"; a broker without an accepting list shows "Unknown"; REST refresh with no country returns the prompt; prompt fits at 360 px.
+- **Export**: administrators only, progress and one .zip download; manifest, data and media; every content type; broker data, settings and menus; status, slug, dates and identifiers; production content unchanged (fingerprint before and after); import on the same site refused.
+- **Import** (staging): preview with create / update / skip / staging-only and every record listed; confirmation required; batches with progress; dates, status, author, categories and tags; media file and sizes identical; a different staging file at the same path kept; attachment IDs in blocks, classes and featured image; image URLs; internal links to staging, external, look-alike host and affiliate links kept; broker ID in blocks; URLs in custom fields (also JSON-escaped); author photo, evidence > broker, key pages, front page, menus; identifiers stored; staging-only content kept; new author not an administrator.
+- **Parity**: 9 pages x 4 country states (none, Thailand, Vietnam, Afghanistan) identical on production and staging apart from IDs and host.
+- **Repeated imports**: same file again creates and updates nothing; counts of posts, media, meta, terms, users and files unchanged, no duplicate meta; production change and staging edit shown as updates; "Update existing content" off keeps staging; on brings the production version.
+- **Trash and roll back**: staging-only content trashed only when ticked, restored by roll back; a simulated failure mid-import is reported, roll back returns staging to its exact previous counts; history and logs.
+- **Security**: PHP file, path traversal, double extension, unexpected file, foreign format and non-zip refused; a script disguised as an image not written; editors and visitors refused (page, steps, downloads); private folder protected.
+- **Gutenberg and layout**: imported QA post, review, evidence and home valid in the editor; Tools page without horizontal scroll at 390 px; version 1.4.9; PHP logs clean on both sites.
+
+Also on this version: 1.4.8 suite 67/67, 1.4.7 suite 58/58, 1.4.6 suite 51/51, 1.4.6 additions 21/21, regression smoke suite 13/13. The 1.4.8 version check now accepts later versions.
+
+## 6o. Acceptance checks (version 1.5.0, WordPress 6.8.3, production + staging)
+
+46/46 checks:
+- **Test Evidence index**: no country name, filter, Country column or country link (no country, Thailand selected, old `?evidence_country=VN` link); cards "{broker} test evidence" with tests and date; tests in progress keep broker, deposit, withdrawal, date; evidence data in admin unchanged; reviews keep their country information; "Show countries" brings countries back; Gutenberg valid with the switch off by default.
+- **Country selector**: nothing selected by default with the new message; old default text updated once, custom text kept and shown.
+- **Link 2**: default "Methodology / How we run payment tests" with the same address; edited in Settings and shown; empty falls back to the default; saving the tab keeps other settings.
+- **Sitemap**: index and every child sitemap 200, `application/xml; charset=UTF-8`, valid against the sitemap 0.9 structure (xmllint); every published URL is the canonical permalink with its exact modified date; home once; drafts, private, scheduled, password-protected, noindex (own and Yoast) left out; non-ASCII address and special characters valid; publish / edit / trash / delete reflected at once; several child sitemaps with 404 beyond; robots.txt line once, absent when the site is hidden; `/wp-sitemap.xml` and `/sitemap.xml` 301; steps aside for an SEO plugin; switched off: WordPress sitemap in use; plain permalinks; editor "Hide from search engines" saves and updates the sitemap; titles, canonical, meta description and robots intact; every sitemap URL answers 200.
+- **Sync**: after export and import, staging serves its own sitemap with staging addresses, the noindex page left out, the Link 2 text and the index without countries.
+- Phone 360 px without horizontal scroll; version 1.5.0; PHP logs clean on both sites.
+
+Also on this version: 1.4.9 suite 62/62, 1.4.8 67/67, 1.4.7 58/58, 1.4.6 51/51, 1.4.6 additions 21/21, regression 13/13 (version checks now accept later versions).
+
+The sitemap schema check uses the element structure of the sitemaps.org 0.9 schemas re-typed for the test (the official schema files could not be downloaded in the test environment).
 
 ## 7. Known differences from the prototype
 

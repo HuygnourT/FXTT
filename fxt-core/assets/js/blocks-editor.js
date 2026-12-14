@@ -349,11 +349,12 @@
 				label: __( 'Evidence shown', 'fxt-core' ),
 				value: a.scope,
 				options: [
-					{ value: 'all', label: __( 'All countries (with a country filter)', 'fxt-core' ) },
+					{ value: 'all', label: __( 'All evidence', 'fxt-core' ) },
 					{ value: 'country', label: __( 'Only the visitor\'s selected country', 'fxt-core' ) },
 				],
 				onChange: ( v ) => set( { scope: v } ),
 			} ),
+			el( ToggleControl, { key: 'sc', label: __( 'Show countries', 'fxt-core' ), help: __( 'Off: no country filter, country labels or Country column, and cards show "{broker} test evidence" instead of the title, so the tester\'s location is not shown.', 'fxt-core' ), checked: !! a.showCountry, onChange: ( v ) => set( { showCountry: v } ) } ),
 			el( TextControl, { key: 'pt', label: __( 'Heading: published evidence', 'fxt-core' ), placeholder: __( 'Published evidence', 'fxt-core' ), value: a.publishedTitle, onChange: ( v ) => set( { publishedTitle: v } ) } ),
 			el( ToggleControl, { key: 'sp', label: __( 'Show tests still in progress', 'fxt-core' ), checked: !! a.showPending, onChange: ( v ) => set( { showPending: v } ) } ),
 			a.showPending ? el( TextControl, { key: 'pd', label: __( 'Heading: tests in progress', 'fxt-core' ), placeholder: __( 'Testing in progress', 'fxt-core' ), value: a.pendingTitle, onChange: ( v ) => set( { pendingTitle: v } ) } ) : null,

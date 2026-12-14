@@ -117,7 +117,7 @@ final class Repository {
 				}
 			}
 		}
-		foreach ( array( 'directory_options', 'directory_ui', 'country_context', 'source_labels' ) as $group ) {
+		foreach ( array( 'directory_options', 'directory_ui', 'country_context', 'source_labels', 'evidence_links' ) as $group ) {
 			// Empty fields fall back to the default wording, field by field.
 			$values             = isset( $saved[ $group ] ) && is_array( $saved[ $group ] ) ? $saved[ $group ] : array();
 			$settings[ $group ] = array_merge(
@@ -376,7 +376,8 @@ final class Repository {
 	}
 
 	/**
-	 * Default market from settings (falls back to the first market).
+	 * Default market saved by versions before 1.4.9. Not used for visitors
+	 * any more (they start with no country selected); kept for add-ons.
 	 *
 	 * @return string ISO code or ''.
 	 */
@@ -390,10 +391,11 @@ final class Repository {
 	}
 
 	/**
-	 * The visitor's market: ?country= wins, then the preference cookie, then the default.
-	 * No geolocation is performed; the cookie only stores an explicit choice.
+	 * The visitor's market: ?country= wins, then the preference cookie.
+	 * 1.4.9: nothing else. Until the visitor picks a country the result is ''
+	 * ("No country selected"): no default country, no geolocation.
 	 *
-	 * @return string ISO code.
+	 * @return string ISO code, or '' when no country is selected.
 	 */
 	public static function current_market() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display preference.
@@ -406,7 +408,7 @@ final class Repository {
 				return strtoupper( $code );
 			}
 		}
-		return self::default_market();
+		return '';
 	}
 
 	/**
@@ -931,9 +933,12 @@ final class Repository {
 	 *
 	 * @param array  $broker Normalized broker.
 	 * @param string $code   ISO code.
-	 * @return string accepting|restricted|unknown
+	 * @return string accepting|restricted|unknown, or none when no country is selected
 	 */
 	public static function eligibility( array $broker, $code ) {
+		if ( '' === trim( (string) $code ) ) {
+			return 'none'; // 1.4.9: no country selected yet.
+		}
 		$availability = self::availability( $broker, $code );
 		if ( 'restricted' === $availability ) {
 			return 'restricted';
@@ -949,11 +954,28 @@ final class Repository {
 	 *
 	 * @param array  $broker Normalized broker.
 	 * @param string $code   ISO code.
-	 * @return array { status, heading, description, change, message, source }
+	 * @return array { status (accepting|restricted|unknown|none), status_label, heading, description, change, message, source }
 	 */
 	public static function country_context( array $broker, $code ) {
-		$texts  = self::setting( 'country_context' );
+		$texts  = wp_parse_args( (array) self::setting( 'country_context' ), Schema::default_country_context() );
 		$status = self::eligibility( $broker, $code );
+		$labels = array(
+			'accepting'  => $texts['status_accepting'],
+			'restricted' => $texts['status_restricted'],
+			'unknown'    => $texts['status_unknown'],
+		);
+		if ( 'none' === $status ) {
+			// 1.4.9: no country selected: ask the visitor to choose one.
+			return array(
+				'status'       => 'none',
+				'status_label' => '',
+				'heading'      => $texts['none_heading'],
+				'description'  => '',
+				'change'       => $texts['none_button'],
+				'message'      => $texts['none_message'],
+				'source'       => 'default',
+			);
+		}
 		$entity = self::entity( $broker, $code );
 		$key    = 'restricted' === $status ? 'restricted' : ( 'accepting' === $status ? ( '' !== (string) $entity['name'] ? 'accepting' : 'accepting_no_entity' ) : 'unknown' );
 
@@ -972,7 +994,8 @@ final class Repository {
 			$from    = 'broker';
 		}
 		return array(
-			'status'      => $status,
+			'status'       => $status,
+			'status_label' => $labels[ $status ],
 			'heading'     => $texts['heading'],
 			'description' => $texts['description'],
 			'change'      => $texts['change'],
@@ -1005,9 +1028,13 @@ final class Repository {
 	 *
 	 * @param array  $broker Normalized broker.
 	 * @param string $code   ISO code.
-	 * @return string yes|restricted|pending
+	 * @return string yes|restricted|pending, or none when no country is selected
 	 */
 	public static function availability( array $broker, $code ) {
+		// No country selected (1.4.9): nothing to say yet.
+		if ( '' === trim( (string) $code ) ) {
+			return 'none';
+		}
 		// From "Accepting residents" only. Before any country is ticked the
 		// broker's eligibility is unknown everywhere ("pending").
 		$accepting = $broker['accepting'];

@@ -572,6 +572,9 @@ function fxt_core_badge( $kind, $value, $extra = '' ) {
 			$class   = isset( $classes[ $value ] ) ? $classes[ $value ] : 'pending';
 			break;
 		case 'availability':
+			if ( 'none' === $value ) {
+				return ''; // No country selected (1.4.9).
+			}
 			$labels = Schema::availability();
 			$value  = isset( $labels[ $value ] ) ? $value : 'pending';
 			$class  = 'avail-' . $value;

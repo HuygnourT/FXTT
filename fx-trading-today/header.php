@@ -10,7 +10,9 @@ defined( 'ABSPATH' ) || exit;
 $fxt_cta_label = (string) fxt_tt_setting( 'header_cta_label', __( 'Find a Broker', 'fx-trading-today' ) );
 $fxt_cta_url   = (string) fxt_tt_setting( 'header_cta_url', fxt_tt_url( 'directory' ) );
 $fxt_banner    = fxt_tt_banner_text();
-$fxt_country   = function_exists( 'fxt_core_current_market' ) && \FXT\Core\Repository::markets() ? fxt_core_current_market() : '';
+$fxt_markets   = function_exists( 'fxt_core_current_market' ) && \FXT\Core\Repository::markets();
+// 1.4.9: '' until the visitor picks a country (no default, no location data).
+$fxt_country   = $fxt_markets ? fxt_core_current_market() : '';
 ?>
 <!doctype html>
 <html <?php language_attributes(); ?>>
@@ -46,11 +48,11 @@ $fxt_country   = function_exists( 'fxt_core_current_market' ) && \FXT\Core\Repos
 		<?php fxt_tt_the_primary_nav(); ?>
 
 		<div class="site-header__actions">
-			<?php if ( $fxt_country ) : ?>
-				<button class="country-chip" type="button" data-open-country aria-haspopup="dialog">
+			<?php if ( $fxt_markets ) : ?>
+				<button class="country-chip<?php echo '' === $fxt_country ? ' is-empty' : ''; ?>" type="button" data-open-country aria-haspopup="dialog">
 					<?php echo fxt_tt_icon( 'globe', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
-					<span data-country-code><?php echo esc_html( $fxt_country ); ?></span>
-					<span class="u-visually-hidden"><?php esc_html_e( ': change country', 'fx-trading-today' ); ?></span>
+					<span data-country-code data-empty-label="<?php esc_attr_e( 'Country', 'fx-trading-today' ); ?>"><?php echo esc_html( '' !== $fxt_country ? $fxt_country : __( 'Country', 'fx-trading-today' ) ); ?></span>
+					<span class="u-visually-hidden" data-country-sr><?php echo esc_html( '' !== $fxt_country ? __( ': change country', 'fx-trading-today' ) : __( ': no country selected, select your country', 'fx-trading-today' ) ); ?></span>
 				</button>
 			<?php endif; ?>
 			<a class="icon-btn search-trigger" href="<?php echo esc_url( fxt_tt_core() ? fxt_tt_url( 'directory' ) . '#search' : home_url( '/?s=' ) ); ?>">

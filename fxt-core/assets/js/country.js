@@ -106,7 +106,15 @@
 
 	function showCode( code ) {
 		document.querySelectorAll( '[data-country-code]' ).forEach( ( el ) => {
-			el.textContent = code;
+			el.textContent = code || el.getAttribute( 'data-empty-label' ) || '';
+			const chip = el.closest( '.country-chip' );
+			if ( chip ) {
+				chip.classList.toggle( 'is-empty', ! code );
+				const sr = chip.querySelector( '[data-country-sr]' );
+				if ( sr && code && config.changeLabel ) {
+					sr.textContent = config.changeLabel;
+				}
+			}
 		} );
 		syncDialog( code );
 	}

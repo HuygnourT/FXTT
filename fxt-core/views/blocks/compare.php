@@ -26,7 +26,9 @@ $selected = array_slice( (array) $args['selected'], 0, $slots );
 $show_all = ! empty( $args['all'] );
 $code     = Repository::current_market();
 $market   = Repository::market( $code );
-$country  = $market ? $market['name'] : $code;
+$country  = $market ? $market['name'] : __( 'your country', 'fxt-core' );
+// 1.4.9: no country selected yet: country rows ask the visitor to choose one.
+$pick     = '<button class="link-button" type="button" data-open-country aria-haspopup="dialog">' . esc_html__( 'Select your country', 'fxt-core' ) . '</button>';
 $all      = Repository::brokers();
 $brokers  = $show_all ? $all : Repository::brokers_by_slug( $selected );
 $selected = wp_list_pluck( Repository::brokers_by_slug( $selected ), 'slug' );
@@ -79,12 +81,12 @@ $in_country = sprintf( __( 'Available in %s', 'fxt-core' ), $country );
 
 $preview_rows = array(
 	'score'        => array( __( 'Research score', 'fxt-core' ), 'fxt_core_score' ),
-	'availability' => array( $in_country, static function ( $b ) use ( $code ) {
-		return fxt_core_badge( 'availability', Repository::availability( $b, $code ) );
+	'availability' => array( $in_country, static function ( $b ) use ( $code, $pick ) {
+		return '' === $code ? $pick : fxt_core_badge( 'availability', Repository::availability( $b, $code ) );
 	} ),
 	/* translators: %s: country */
-	'regulator'    => array( sprintf( __( 'Regulator for %s', 'fxt-core' ), $country ), static function ( $b ) use ( $regulator ) {
-		return $regulator( $b );
+	'regulator'    => array( sprintf( __( 'Regulator for %s', 'fxt-core' ), $country ), static function ( $b ) use ( $regulator, $code, $pick ) {
+		return '' === $code ? $pick : $regulator( $b );
 	} ),
 	'deposit'      => array( __( 'Minimum deposit', 'fxt-core' ), static function ( $b ) {
 		return esc_html( fxt_core_min_deposit( $b ) );
@@ -256,10 +258,14 @@ $cell = static function ( $render, $b ) {
 		<p class="cmp-context">
 			<?php echo fxt_core_icon( 'map-pin', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 			<?php
-			/* translators: %s: country */
-			printf( esc_html__( 'Conditions for clients in %s', 'fxt-core' ), '<strong>' . esc_html( $country ) . '</strong>' );
+			if ( $market ) {
+				/* translators: %s: country */
+				printf( esc_html__( 'Conditions for clients in %s', 'fxt-core' ), '<strong>' . esc_html( $country ) . '</strong>' );
+			} else {
+				esc_html_e( 'Select your country to see availability and the regulator for your location.', 'fxt-core' );
+			}
 			?>
-			<button class="link-button" type="button" data-open-country><?php esc_html_e( 'Change country', 'fxt-core' ); ?></button>
+			<button class="link-button" type="button" data-open-country aria-haspopup="dialog"><?php echo esc_html( $market ? __( 'Change country', 'fxt-core' ) : __( 'Select your country', 'fxt-core' ) ); ?></button>
 		</p>
 		<div class="cmp-toolbar__actions">
 			<?php echo fxt_core_sample(); // phpcs:ignore WordPress.Security.EscapeOutput ?>

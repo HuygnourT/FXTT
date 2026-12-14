@@ -90,6 +90,7 @@ final class Assets {
 			// The country this page was rendered for. country.js compares it with
 			// the saved choice, so pages served from a full-page cache still follow it.
 			'current'   => Repository::current_market(),
+			'changeLabel' => __( ': change country', 'fxt-core' ),
 		);
 		wp_enqueue_script( 'fxt-core-country' );
 		wp_add_inline_script( 'fxt-core-country', 'window.fxtCore = ' . wp_json_encode( $config ) . ';', 'before' );

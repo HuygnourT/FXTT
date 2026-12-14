@@ -26,3 +26,37 @@ No data migration. Imports change `post_content` only; the importer never writes
 | Demo | No images | Generated sample PNGs (GD) for spread instruments, marker `_fxt_demo_key = image:*`, removed with the demo; Exness sample Affiliate URL; Source label block with two labels; Affiliate CTA block in every review |
 
 Migration: none needed at save time. Unknown relationships are never guessed: session images stay unassigned until an editor assigns them.
+
+# Audit for version 1.4.9 (no country on evidence pages, no default country, content export / import)
+
+| Item | Before (1.4.8) | After (1.4.9) |
+|---|---|---|
+| Evidence page meta | Meta strip + chips "Other test countries for {broker}" | Chips removed from `views/evidence/meta.php`; data in admin untouched |
+| Current country | `?country` > cookie > setting `default_market` (default VN) | `?country` > cookie > none (`Repository::current_market()` returns `''`); setting field `default_market` removed (`default_market()` kept, unused); importer no longer writes it |
+| No country | Not possible | `eligibility()` / `availability()` return `none`; `country_context()` returns the prompt (`none_heading`, `none_message`, `none_button`); views `broker/country-context.php`, `broker/quick-facts.php`, `blocks/compare.php`, `blocks/country-brokers.php` show a "Select your country" button (`data-open-country`); `fxt_core_badge()` prints nothing for `none`; header chip `.country-chip.is-empty` with `data-empty-label`, `country.js` toggles it |
+| Status after selection | Message only | `status_label` (`status_accepting`, `status_restricted`, `status_unknown`, editable) shown as `.country-context__status .badge` |
+| Settings > Review page | Country context texts | + 6 fields: no-country heading, message, button; three status labels (defaults in `Schema::default_country_context()`) |
+| Content export / import | None | `includes/class-sync.php` (`FXT\Core\Sync`), `assets/js/sync.js`, `assets/css/sync.css`; Tools > Content export / import (`manage_options`); one AJAX action `fxt_sync` (nonce `fxt_sync`) with steps `export_start`, `export_run`, `upload` (chunks), `analyze` (validation + preview), `import_run` (phases terms > attachments > posts > relink > options > trash > finish, 10 s per request), `rollback`; downloads through `admin-post.php?action=fxt_sync_download` (nonce) |
+| Sync storage | None | `uploads/fxt-sync/<job>/` with `.htaccess` (deny), `index.php`, `web.config`; `job.json`, `export.zip` or `archive.zip`, `plan.json`, `staging-only.json`, `log.txt`, `checkpoint/` (posts, terms, options before change); removed after 14 days |
+| Sync meta on imported records | None | `_fxt_sync_uid` (stable identifier `<site key>:<source ID>`, kept along chains), `_fxt_sync_hash` (content hash, skip when unchanged), `_fxt_sync_modified` (detects edits made on staging); never exported |
+| Matching | None | identifier > GUID path + `post_date_gmt` (copied sites) > type + slug (attachments: `_wp_attached_file`); each target claimed once |
+| Remapping | None | Schema-driven (`media`, `gallery`, `post` fields in groups and repeaters, also nested) for Broker / Evidence meta and settings; `_thumbnail_id`, `fxt_broker_id`, menu item meta (`_menu_item_object_id` by type, parent), block attributes (`core/image`, `cover`, `file`, `video`, `audio`, `media-text`, `gallery`, `core/block` ref, `fxt/*` `brokerId` / `brokers`), `wp-image-N`, author `fxt_avatar_id`, menu locations, logo, front page, posts page, sticky posts; term order of sortable taxonomies (regulators, platforms, account types) written explicitly |
+| URL replacement | None | Source home, site and uploads URL (both schemes, also `\/`-escaped) to this site, host boundary checked; renamed media mapped per file; strings inside arrays (meta, settings, block attributes) walked recursively, values never unserialized from the archive |
+| Hook | None | `do_action( 'fxt_sync_import_post', $record, $job_id )` before each post is written (throwing stops the import) |
+
+No migration. Revisions are not created while importing (the checkpoint holds the previous version). Known limits: tables of other plugins and users who are not authors of exported content are not copied.
+
+# Audit for version 1.5.0 (evidence index privacy, Link 2 label, XML sitemap)
+
+| Item | Before (1.4.9) | After (1.5.0) |
+|---|---|---|
+| Test Evidence index (`views/blocks/evidence-list.php`) | Country filter chips, country in card labels and headings, post titles (often naming the country), Country column, `?country=` in links | All hidden unless the block attribute `showCountry` is true (new, default false in `blocks/evidence-list/block.json`, sanitized in `Blocks::evidence_list_args()`, toggle "Show countries" in `blocks-editor.js`); cards "{broker} test evidence"; `?evidence_country` ignored while hidden |
+| Country prompt default | "...if this broker accepts residents from your location." | "...whether this broker accepts residents from your country." (`Schema::default_country_context()`); one-time update in `fxt-core.php` (`init`, option `fxt_core_db_version`) replaces the stored text only when it equals the old default |
+| Link 2 on evidence pages (`single-fxt_evidence.php`) | Fixed strings | Setting group `evidence_links` (`method_label`, `method_text`, General tab), defaults "Methodology" / "How we run payment tests", empty falls back field by field (`Repository::settings()`); URL `methodology` page + `#testing` unchanged |
+| XML sitemap | WordPress core `/wp-sitemap.xml` | `includes/class-sitemap.php` (`FXT\Core\Sitemap`): rewrite rules `sitemap_index.xml`, `{key}-sitemap{N}.xml`, `wp-sitemap.xml` and `sitemap.xml` (301), query vars `fxt_sitemap`, `fxt_sitemap_page`; served at `template_redirect` priority 0; `wp_sitemaps_enabled` false while active; `robots_txt` line; steps aside for Yoast, Rank Math, AIOSEO, SEOPress, The SEO Framework, Squirrly (`fxt_sitemap_provider` filter) |
+| Noindex | None | Post meta `fxt_noindex` (boolean, REST, every public type), `assets/js/noindex.js` (Summary panel checkbox), `wp_robots` adds `noindex, follow`; sitemap also skips Yoast `_yoast_wpseo_meta-robots-noindex`, Rank Math `rank_math_robots`, SEOPress `_seopress_robots_index` |
+| Settings | - | `sitemap_enabled` (default true), `evidence_links` |
+| Rewrite flush | Activation only | Option `fxt_core_rewrite` (version, sitemap on/off, permalink structure): rules refreshed once when it changes |
+| Filters | - | `fxt_sitemap_enabled`, `fxt_sitemap_post_types`, `fxt_sitemap_exclude`, `fxt_sitemap_max_urls`, `fxt_sitemap_provider` |
+
+Database changes: new options `fxt_core_db_version`, `fxt_core_rewrite`; new keys in `fxt_settings` (`sitemap_enabled`, `evidence_links`) written only when the settings page is saved; new post meta `fxt_noindex` only when an editor ticks it; `country_context.none_message` updated once only if it still held the old default text. No table, no content and no evidence record changed.

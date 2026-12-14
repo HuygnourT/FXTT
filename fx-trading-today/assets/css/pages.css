@@ -306,6 +306,11 @@
 
 .country-context__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .country-context .u-label { display: inline-flex; align-items: center; gap: 6px; }
+.country-context p { margin: 0; }
+.country-context__status { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.country-context--none { border-left-color: var(--color-ink-3); }
+.country-context__action .btn { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 599px) { .country-context__action .btn { width: 100%; justify-content: center; } }
 
 .score-card {
   display: grid;

@@ -210,10 +210,12 @@ final class Blocks {
 	 * Evidence index arguments, sanitized.
 	 *
 	 * @param array $raw Raw values.
-	 * @return array { scope: string, showPending: bool, publishedTitle: string, pendingTitle: string }
+	 * @return array { scope: string, showPending: bool, publishedTitle: string, pendingTitle: string, showCountry: bool }
 	 */
 	public static function evidence_list_args( array $raw ) {
 		return array(
+			// 1.5.0: countries hidden unless the block opts in (privacy of the tester's location).
+			'showCountry'    => ! empty( $raw['showCountry'] ),
 			'scope'          => isset( $raw['scope'] ) && 'country' === $raw['scope'] ? 'country' : 'all',
 			'showPending'    => ! isset( $raw['showPending'] ) || ! empty( $raw['showPending'] ),
 			'publishedTitle' => isset( $raw['publishedTitle'] ) ? sanitize_text_field( (string) $raw['publishedTitle'] ) : '',

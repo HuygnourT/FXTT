@@ -52,7 +52,11 @@ $tag           = 'fxt_core_source_tag';
 	<div class="fact-grid__item">
 		<dt><?php esc_html_e( 'Country availability', 'fxt-core' ); ?> <?php echo $tag( Repository::availability_source( $broker, $code ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?></dt>
 		<dd>
-			<?php echo fxt_core_badge( 'availability', Repository::availability( $broker, $code ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+			<?php if ( '' === $code ) : ?>
+				<button class="link-button" type="button" data-open-country aria-haspopup="dialog"><?php esc_html_e( 'Select your country', 'fxt-core' ); ?></button>
+			<?php else : ?>
+				<?php echo fxt_core_badge( 'availability', Repository::availability( $broker, $code ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+			<?php endif; ?>
 			<span class="muted">
 				<?php
 				if ( empty( $broker['accepting']['configured'] ) ) {

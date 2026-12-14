@@ -14,8 +14,26 @@ defined( 'ABSPATH' ) || exit;
 $limit     = max( 1, (int) $args['limit'] );
 $code      = Repository::current_market();
 $market    = Repository::market( $code );
-if ( ! $market ) {
+if ( ! Repository::markets() ) {
 	echo '<p class="empty-state">' . esc_html__( 'Add markets under Broker Reviews > Markets to enable this block.', 'fxt-core' ) . '</p>';
+	return;
+}
+if ( ! $market ) {
+	// 1.4.9: no country selected yet. Ask the visitor to choose one; nothing is assumed.
+	$fxt_texts = Repository::setting( 'country_context' );
+	?>
+	<div class="country-hero__head">
+		<div class="country-hero__title-row">
+			<h2 class="country-hero__title"><?php esc_html_e( 'Brokers available in your country', 'fxt-core' ); ?></h2>
+			<?php echo fxt_core_sample(); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+		</div>
+		<p class="country-hero__detect"><?php esc_html_e( 'Select your country to see the brokers that accept residents from your location.', 'fxt-core' ); ?></p>
+		<button class="btn btn--primary btn--sm" type="button" data-open-country aria-haspopup="dialog">
+			<?php echo fxt_core_icon( 'globe', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+			<?php echo esc_html( ! empty( $fxt_texts['none_button'] ) ? $fxt_texts['none_button'] : __( 'Select your country', 'fxt-core' ) ); ?>
+		</button>
+	</div>
+	<?php
 	return;
 }
 $country   = $market['name'];

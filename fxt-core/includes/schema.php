@@ -655,7 +655,6 @@ final class Schema {
 				),
 			),
 			'sample_labels'        => array( 'type' => 'checkbox', 'label' => __( 'Show "Sample data" labels', 'fxt-core' ), 'help' => __( 'Turn off once research data is verified.', 'fxt-core' ) ),
-			'default_market'       => array( 'type' => 'select', 'label' => __( 'Default country', 'fxt-core' ), 'options' => 'markets', 'help' => __( 'Used until a visitor chooses a country. No location data is read.', 'fxt-core' ) ),
 			'header_cta_label'     => array( 'type' => 'text', 'label' => __( 'Header button label', 'fxt-core' ) ),
 			'header_cta_url'       => array( 'type' => 'url', 'label' => __( 'Header button URL', 'fxt-core' ) ),
 			'footer_tagline'       => array( 'type' => 'textarea', 'label' => __( 'Footer tagline', 'fxt-core' ) ),
@@ -693,6 +692,18 @@ final class Schema {
 					'methodology' => array( 'type' => 'post', 'post_type' => 'page', 'label' => __( 'Research Methodology', 'fxt-core' ) ),
 				),
 			),
+			// 1.5.0: Link 2 at the end of each Test Evidence page (its address stays the
+			// Research Methodology page above, section #testing).
+			'evidence_links'       => array(
+				'type'   => 'group',
+				'label'  => __( 'Test Evidence pages: methodology link (link 2)', 'fxt-core' ),
+				'help'   => __( 'Shown at the end of every Test Evidence page, after the link to the review. The link goes to the Research Methodology page (section "testing"). Empty: the default text.', 'fxt-core' ),
+				'fields' => array(
+					'method_label' => array( 'type' => 'text', 'label' => __( 'Small label', 'fxt-core' ), 'placeholder' => __( 'Methodology', 'fxt-core' ) ),
+					'method_text'  => array( 'type' => 'text', 'label' => __( 'Link text', 'fxt-core' ), 'placeholder' => __( 'How we run payment tests', 'fxt-core' ) ),
+				),
+			),
+			'sitemap_enabled'      => array( 'type' => 'checkbox', 'label' => __( 'XML sitemap at /sitemap_index.xml', 'fxt-core' ), 'help' => __( 'Lists published, indexable posts, pages, Broker Reviews and Test Evidence for search engines, and adds it to robots.txt. Turned off automatically while an SEO plugin provides its own sitemap. Off: the WordPress sitemap (/wp-sitemap.xml) is used.', 'fxt-core' ) ),
 
 			// Tab "Source labels": display only. Source identifiers, classifications
 			// and the "Needs review" rule never change with these texts.
@@ -722,6 +733,12 @@ final class Schema {
 				'label'  => __( 'Country context on broker reviews', 'fxt-core' ),
 				'help'   => __( 'Shown under the review title for the visitor\'s country. Placeholders: {broker}, {country}, {entity}, {regulator}, {jurisdiction}. Order of priority: the message of the broker\'s country row (Broker data: conditions by country), then the country\'s own message (Broker Reviews > Countries), then these defaults. Empty fields use the default wording.', 'fxt-core' ),
 				'fields' => array(
+					'none_heading'        => array( 'type' => 'text', 'label' => __( 'No country selected: heading', 'fxt-core' ), 'help' => __( 'Visitors start with no country selected (no country is chosen for them, and their location is never read).', 'fxt-core' ) ),
+					'none_message'        => array( 'type' => 'textarea', 'label' => __( 'No country selected: message', 'fxt-core' ), 'help' => __( 'e.g. "Select your country to check if this broker accepts residents from your location." Placeholder: {broker}.', 'fxt-core' ) ),
+					'none_button'         => array( 'type' => 'text', 'label' => __( 'No country selected: button', 'fxt-core' ) ),
+					'status_accepting'    => array( 'type' => 'text', 'label' => __( 'Status label: accepting residents', 'fxt-core' ) ),
+					'status_restricted'   => array( 'type' => 'text', 'label' => __( 'Status label: not accepting residents', 'fxt-core' ) ),
+					'status_unknown'      => array( 'type' => 'text', 'label' => __( 'Status label: unknown', 'fxt-core' ) ),
 					'heading'             => array( 'type' => 'text', 'label' => __( 'Heading', 'fxt-core' ) ),
 					'description'         => array( 'type' => 'textarea', 'label' => __( 'Description (optional, shown under the heading)', 'fxt-core' ) ),
 					'change'              => array( 'type' => 'text', 'label' => __( 'Change country link', 'fxt-core' ) ),
@@ -857,6 +874,12 @@ final class Schema {
 	 */
 	public static function default_country_context() {
 		return array(
+			'none_heading'        => __( 'Check availability in your country', 'fxt-core' ),
+			'none_message'        => __( 'Select your country to check whether this broker accepts residents from your country.', 'fxt-core' ),
+			'none_button'         => __( 'Select your country', 'fxt-core' ),
+			'status_accepting'    => __( 'Accepting residents', 'fxt-core' ),
+			'status_restricted'   => __( 'Not accepting residents', 'fxt-core' ),
+			'status_unknown'      => __( 'Unknown', 'fxt-core' ),
 			/* translators: Keep {country} as is. */
 			'heading'             => __( 'Reviewing for {country}', 'fxt-core' ),
 			'description'         => '',
@@ -915,7 +938,6 @@ final class Schema {
 			'banner_text'          => '',
 			'byline_note'          => array( 'text' => '', 'reviews' => true, 'evidence' => true, 'posts' => true, 'pages' => true ),
 			'sample_labels'        => true,
-			'default_market'       => 'VN',
 			'header_cta_label'     => __( 'Find a Broker', 'fxt-core' ),
 			'header_cta_url'       => '',
 			'footer_tagline'       => '',
@@ -925,6 +947,11 @@ final class Schema {
 			'score_categories'     => self::default_categories(),
 			'deposit_bands'        => array( '0', '50', '100', '200' ),
 			'pages'                => array( 'directory' => null, 'compare' => null, 'evidence' => null, 'methodology' => null ),
+			'evidence_links'       => array(
+				'method_label' => __( 'Methodology', 'fxt-core' ),
+				'method_text'  => __( 'How we run payment tests', 'fxt-core' ),
+			),
+			'sitemap_enabled'      => true,
 			'country_context'      => self::default_country_context(),
 			'directory_filters'    => self::default_directory_filters(),
 			'directory_options'    => self::default_directory_options(),

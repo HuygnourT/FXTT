@@ -69,10 +69,16 @@ while ( have_posts() ) :
 							<?php echo fxt_tt_icon( 'arrow-right', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 						</a>
 					</li>
+					<?php
+					// Link 2 texts: Settings > FX Trading Today > General (1.5.0); empty = default.
+					$fxt_links = (array) fxt_tt_setting( 'evidence_links', array() );
+					$fxt_m_lbl = ! empty( $fxt_links['method_label'] ) ? $fxt_links['method_label'] : __( 'Methodology', 'fx-trading-today' );
+					$fxt_m_txt = ! empty( $fxt_links['method_text'] ) ? $fxt_links['method_text'] : __( 'How we run payment tests', 'fx-trading-today' );
+					?>
 					<li>
 						<a class="link-card" href="<?php echo esc_url( fxt_tt_url( 'methodology' ) . '#testing' ); ?>">
-							<span class="u-label"><?php esc_html_e( 'Methodology', 'fx-trading-today' ); ?></span>
-							<span class="link-card__text"><?php esc_html_e( 'How we run payment tests', 'fx-trading-today' ); ?></span>
+							<span class="u-label"><?php echo esc_html( $fxt_m_lbl ); ?></span>
+							<span class="link-card__text"><?php echo esc_html( $fxt_m_txt ); ?></span>
 							<?php echo fxt_tt_icon( 'arrow-right', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 						</a>
 					</li>

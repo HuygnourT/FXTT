@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       FX Trading Today Core
  * Description:       Broker reviews, test evidence, country data, blocks and demo import for the FX Trading Today theme. Content and data live here so they survive a theme change.
- * Version:           1.4.8
+ * Version:           1.5.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            FX Trading Today
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FXT_CORE_VERSION', '1.4.8' );
+define( 'FXT_CORE_VERSION', '1.5.0' );
 define( 'FXT_CORE_FILE', __FILE__ );
 define( 'FXT_CORE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FXT_CORE_URL', plugin_dir_url( __FILE__ ) );
@@ -37,6 +37,8 @@ require_once FXT_CORE_DIR . 'includes/class-markdown.php';
 require_once FXT_CORE_DIR . 'includes/class-markdown-import.php';
 require_once FXT_CORE_DIR . 'includes/class-admin.php';
 require_once FXT_CORE_DIR . 'includes/class-importer.php';
+require_once FXT_CORE_DIR . 'includes/class-sync.php';
+require_once FXT_CORE_DIR . 'includes/class-sitemap.php';
 
 add_action(
 	'plugins_loaded',
@@ -52,6 +54,8 @@ add_action(
 		FXT\Core\Seo::init();
 		FXT\Core\Markdown_Import::init();
 		FXT\Core\Importer::init();
+		FXT\Core\Sync::init();
+		FXT\Core\Sitemap::init();
 		if ( is_admin() ) {
 			FXT\Core\Admin::init();
 		}
@@ -60,6 +64,29 @@ add_action(
 			WP_CLI::add_command( 'fxt demo', 'FXT\Core\CLI' );
 		}
 	}
+);
+
+/*
+ * One-time data updates after a plugin update (only values still equal to an
+ * old default change; anything an administrator wrote stays).
+ */
+add_action(
+	'init',
+	static function () {
+		$done = (string) get_option( 'fxt_core_db_version', '' );
+		if ( version_compare( $done, '1.5.0', '>=' ) ) {
+			return;
+		}
+		$settings = get_option( FXT\Core\Repository::SETTINGS );
+		if ( is_array( $settings ) && isset( $settings['country_context']['none_message'] )
+			&& 'Select your country to check if this broker accepts residents from your location.' === $settings['country_context']['none_message'] ) {
+			// 1.5.0: new default prompt wording.
+			$settings['country_context']['none_message'] = FXT\Core\Schema::default_country_context()['none_message'];
+			update_option( FXT\Core\Repository::SETTINGS, $settings );
+		}
+		update_option( 'fxt_core_db_version', FXT_CORE_VERSION, true );
+	},
+	30
 );
 
 register_activation_hook(

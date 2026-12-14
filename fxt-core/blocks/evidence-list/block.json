@@ -35,6 +35,10 @@
 		"pendingTitle": {
 			"type": "string",
 			"default": ""
+		},
+		"showCountry": {
+			"type": "boolean",
+			"default": false
 		}
 	},
 	"viewScript": "fxt-core-country"
