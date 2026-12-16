@@ -1,0 +1,17 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "fxt/country-case",
+	"title": "Country content: case",
+	"category": "fxt",
+	"icon": "location",
+	"description": "Content shown for one country case of a Country content block.",
+	"textdomain": "fxt-core",
+	"parent": [ "fxt/country-content" ],
+	"usesContext": [ "postId", "postType", "fxt/brokerId", "fxt/nationFallback" ],
+	"attributes": {
+		"case": { "type": "string", "enum": [ "none", "restricted", "accepting", "unknown" ], "default": "none" }
+	},
+	"supports": { "html": false, "reusable": false, "inserter": false, "lock": false },
+	"editorScript": "fxt-core-blocks"
+}

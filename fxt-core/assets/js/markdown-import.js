@@ -56,6 +56,45 @@
 		return Object.keys( NAMES ).filter( ( k ) => counts[ k ] && 'core/list-item' !== k ).map( ( k ) => counts[ k ] + ' ' + ( 1 === counts[ k ] ? NAMES[ k ][ 0 ] : NAMES[ k ][ 1 ] ) ).join( ', ' );
 	}
 
+	/**
+	 * Where "At the selected position" inserts: right after the selected block
+	 * (after the last one of a multi-selection), inside the same container
+	 * when that container accepts the imported blocks, otherwise after its
+	 * top-level ancestor. An empty paragraph is replaced (like typing there).
+	 * Read once when the dialog opens, so focus moving into the dialog does
+	 * not change it.
+	 *
+	 * @return {Object|null} { rootClientId, index, replaceId, label } or null without a selection.
+	 */
+	function selectionTarget() {
+		const be = wp.data.select( 'core/block-editor' );
+		const ids = be.getSelectedBlockClientIds ? be.getSelectedBlockClientIds() : [];
+		const id = ids.length ? ids[ ids.length - 1 ] : be.getSelectedBlockClientId();
+		if ( ! id ) {
+			return null;
+		}
+		const block = be.getBlock( id );
+		if ( ! block ) {
+			return null;
+		}
+		const type = wp.blocks.getBlockType( block.name );
+		const label = ( type && type.title ) || block.name;
+		const emptyParagraph = 1 === ids.length && 'core/paragraph' === block.name && ! String( block.attributes.content || '' ).replace( /<[^>]*>|&nbsp;|\s/g, '' );
+		let target = id;
+		let root = be.getBlockRootClientId( id ) || '';
+		// Containers that do not accept ordinary blocks (e.g. a list item's list): go up.
+		while ( root && ! be.canInsertBlockType( 'core/paragraph', root ) ) {
+			target = root;
+			root = be.getBlockRootClientId( root ) || '';
+		}
+		return {
+			rootClientId: root || undefined,
+			index: be.getBlockIndex( target ) + 1,
+			replaceId: emptyParagraph && target === id ? id : null,
+			label,
+		};
+	}
+
 	function ImportDialog( { onClose } ) {
 		const postId = useSelect( ( s ) => s( 'core/editor' ).getCurrentPostId(), [] );
 		const current = useSelect( ( s ) => s( 'core/block-editor' ).getBlocks(), [] );
@@ -64,7 +103,8 @@
 		const [ step, setStep ] = useState( 'input' );
 		const [ text, setText ] = useState( '' );
 		const [ fileName, setFileName ] = useState( '' );
-		const [ mode, setMode ] = useState( 'append' );
+		const [ target ] = useState( selectionTarget );
+		const [ mode, setMode ] = useState( target ? 'selection' : 'append' );
 		const [ busy, setBusy ] = useState( false );
 		const [ error, setError ] = useState( '' );
 		const [ result, setResult ] = useState( null );
@@ -122,26 +162,35 @@
 			// Fresh copies, so the preview's blocks are never reused.
 			const blocks = result.blocks.map( ( b ) => wp.blocks.cloneBlock( b ) );
 			const ids = current.map( ( b ) => b.clientId );
+			let done = mode;
 			if ( 'replace' === mode || isEmpty( current ) ) {
 				if ( ids.length ) {
 					replaceBlocks( ids, blocks );
 				} else {
 					insertBlocks( blocks );
 				}
+				done = 'replace' === mode ? 'replace' : 'append';
+			} else if ( 'selection' === mode && target ) {
+				const be = wp.data.select( 'core/block-editor' );
+				if ( target.replaceId && be.getBlock( target.replaceId ) ) {
+					// An empty paragraph where the cursor was: fill it.
+					replaceBlocks( target.replaceId, blocks );
+				} else {
+					insertBlocks( blocks, target.index, target.rootClientId, true );
+				}
 			} else {
 				insertBlocks( blocks );
+				done = 'append';
 			}
-			createNotice(
-				'success',
-				sprintf(
-					/* translators: %d: number of blocks */
-					'replace' === mode
-						? _n( 'Markdown imported: %d block replaced the content. Check it, then save the post.', 'Markdown imported: %d blocks replaced the content. Check them, then save the post.', blocks.length, 'fxt-core' )
-						: _n( 'Markdown imported: %d block added at the end. Check it, then save the post.', 'Markdown imported: %d blocks added at the end. Check them, then save the post.', blocks.length, 'fxt-core' ),
-					blocks.length
-				),
-				{ type: 'snackbar', id: 'fxt-markdown-import' }
-			);
+			const messages = {
+				/* translators: %d: number of blocks */
+				replace: _n( 'Markdown imported: %d block replaced the content. Check it, then save the post.', 'Markdown imported: %d blocks replaced the content. Check them, then save the post.', blocks.length, 'fxt-core' ),
+				/* translators: %d: number of blocks */
+				selection: _n( 'Markdown imported: %d block inserted at the selected position. Check it, then save the post.', 'Markdown imported: %d blocks inserted at the selected position. Check them, then save the post.', blocks.length, 'fxt-core' ),
+				/* translators: %d: number of blocks */
+				append: _n( 'Markdown imported: %d block added at the end. Check it, then save the post.', 'Markdown imported: %d blocks added at the end. Check them, then save the post.', blocks.length, 'fxt-core' ),
+			};
+			createNotice( 'success', sprintf( messages[ done ], blocks.length ), { type: 'snackbar', id: 'fxt-markdown-import' } );
 			onClose();
 		}
 
@@ -171,12 +220,25 @@
 				el( RadioControl, {
 					label: __( 'Import', 'fxt-core' ),
 					selected: mode,
-					options: [
-						{ value: 'append', label: __( 'Append to existing content (added at the end)', 'fxt-core' ) },
+					// "At the selected position" only when a block was selected before opening.
+					options: ( target
+						? [ {
+							value: 'selection',
+							label: sprintf( /* translators: %s: block name, e.g. Paragraph */ target.replaceId ? __( 'At the selected position (fills the selected empty %s)', 'fxt-core' ) : __( 'At the selected position (after the selected %s block)', 'fxt-core' ), target.label ),
+						} ]
+						: [] ).concat( [
+						{ value: 'append', label: __( 'At the end of the content', 'fxt-core' ) },
 						{ value: 'replace', label: __( 'Replace existing content', 'fxt-core' ) },
-					],
-					onChange: setMode,
+					] ),
+					onChange: ( v ) => {
+						if ( 'selection' !== v || target ) {
+							setMode( v );
+						}
+					},
 				} ),
+				! target
+					? el( 'p', { className: 'fxt-md__hint' }, __( 'To insert at a given place: close this dialog, click the block after which the Markdown should go (or an empty paragraph), then open Import Markdown again.', 'fxt-core' ) )
+					: null,
 				error ? el( Notice, { status: 'error', isDismissible: false }, error ) : null,
 				el(
 					'div',
@@ -208,6 +270,10 @@
 					{ className: 'fxt-md__where' },
 					'replace' === mode
 						? sprintf( /* translators: %d: number of blocks */ _n( 'Replace: the current content (%d block) will be removed.', 'Replace: the current content (%d blocks) will be removed.', existing, 'fxt-core' ), existing )
+						: 'selection' === mode && target && existing
+							? ( target.replaceId
+								? sprintf( /* translators: %s: block name */ __( 'At the selected position: the selected empty %s is filled with the imported blocks; the rest of the content stays.', 'fxt-core' ), target.label )
+								: sprintf( /* translators: %s: block name */ __( 'At the selected position: inserted right after the selected %s block; the rest of the content stays.', 'fxt-core' ), target.label ) )
 						: ( existing ? sprintf( /* translators: %d: number of blocks */ _n( 'Append: added after the current content (%d block).', 'Append: added after the current content (%d blocks).', existing, 'fxt-core' ), existing ) : __( 'The post has no content yet: the blocks become its content.', 'fxt-core' ) )
 				),
 				el(

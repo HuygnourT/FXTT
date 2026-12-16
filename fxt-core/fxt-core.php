@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       FX Trading Today Core
  * Description:       Broker reviews, test evidence, country data, blocks and demo import for the FX Trading Today theme. Content and data live here so they survive a theme change.
- * Version:           1.5.1
+ * Version:           1.5.2
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            FX Trading Today
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FXT_CORE_VERSION', '1.5.1' );
+define( 'FXT_CORE_VERSION', '1.5.2' );
 define( 'FXT_CORE_FILE', __FILE__ );
 define( 'FXT_CORE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FXT_CORE_URL', plugin_dir_url( __FILE__ ) );
@@ -39,6 +39,8 @@ require_once FXT_CORE_DIR . 'includes/class-admin.php';
 require_once FXT_CORE_DIR . 'includes/class-importer.php';
 require_once FXT_CORE_DIR . 'includes/class-sync.php';
 require_once FXT_CORE_DIR . 'includes/class-sitemap.php';
+require_once FXT_CORE_DIR . 'includes/class-broker-posts.php';
+require_once FXT_CORE_DIR . 'includes/class-country-content.php';
 
 add_action(
 	'plugins_loaded',
@@ -56,6 +58,8 @@ add_action(
 		FXT\Core\Importer::init();
 		FXT\Core\Sync::init();
 		FXT\Core\Sitemap::init();
+		FXT\Core\Broker_Posts::init();
+		FXT\Core\Country_Content::init();
 		if ( is_admin() ) {
 			FXT\Core\Admin::init();
 		}
@@ -74,7 +78,7 @@ add_action(
 	'init',
 	static function () {
 		$done = (string) get_option( 'fxt_core_db_version', '' );
-		if ( version_compare( $done, '1.5.1', '>=' ) ) {
+		if ( version_compare( $done, FXT_CORE_VERSION, '>=' ) ) {
 			return;
 		}
 		if ( version_compare( $done, '1.5.0', '<' ) ) {
@@ -103,6 +107,7 @@ register_activation_hook(
 	__FILE__,
 	static function () {
 		FXT\Core\Content_Types::register_post_types();
+		FXT\Core\Content_Types::register_broker_posts();
 		FXT\Core\Content_Types::register_taxonomies();
 		FXT\Core\Countries::sync();
 		flush_rewrite_rules();

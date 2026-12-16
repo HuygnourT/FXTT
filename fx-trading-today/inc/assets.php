@@ -31,7 +31,7 @@ function fxt_tt_enqueue() {
 	$previous = array( 'global-styles' );
 	foreach ( fxt_tt_stylesheets() as $url ) {
 		$handle = 'fxt-tt-' . basename( $url, '.css' );
-		wp_enqueue_style( $handle, $url, $previous, FXT_TT_VERSION );
+		wp_enqueue_style( $handle, $url, $previous, fxt_tt_asset_version( $url ) );
 		$previous = array( $handle );
 	}
 
@@ -39,10 +39,10 @@ function fxt_tt_enqueue() {
 		'in_footer' => true,
 		'strategy'  => 'defer',
 	);
-	wp_enqueue_script( 'fxt-tt-navigation', FXT_TT_URI . '/assets/js/navigation.js', array(), FXT_TT_VERSION, $args );
+	wp_enqueue_script( 'fxt-tt-navigation', FXT_TT_URI . '/assets/js/navigation.js', array(), fxt_tt_asset_version( '/assets/js/navigation.js' ), $args );
 
 	if ( fxt_tt_has_toc() ) {
-		wp_enqueue_script( 'fxt-tt-toc', FXT_TT_URI . '/assets/js/toc.js', array(), FXT_TT_VERSION, $args );
+		wp_enqueue_script( 'fxt-tt-toc', FXT_TT_URI . '/assets/js/toc.js', array(), fxt_tt_asset_version( '/assets/js/toc.js' ), $args );
 	}
 }
 add_action( 'wp_enqueue_scripts', 'fxt_tt_enqueue' );
@@ -110,8 +110,23 @@ add_action( 'enqueue_block_editor_assets', 'fxt_tt_editor_assets' );
  * Block editor: the "Numbered list" style always saves an ordered list.
  */
 function fxt_tt_editor_lists() {
-	wp_enqueue_script( 'fxt-tt-editor-lists', FXT_TT_URI . '/assets/js/editor-lists.js', array( 'wp-data', 'wp-blocks', 'wp-block-editor' ), FXT_TT_VERSION, true );
+	wp_enqueue_script( 'fxt-tt-editor-lists', FXT_TT_URI . '/assets/js/editor-lists.js', array( 'wp-data', 'wp-blocks', 'wp-block-editor' ), fxt_tt_asset_version( '/assets/js/editor-lists.js' ), true );
 	// 1.4.6: "Heading ID" panel for H2 headings.
-	wp_enqueue_script( 'fxt-tt-editor-headings', FXT_TT_URI . '/assets/js/editor-headings.js', array( 'wp-hooks', 'wp-compose', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-data', 'wp-i18n' ), FXT_TT_VERSION, true );
+	wp_enqueue_script( 'fxt-tt-editor-headings', FXT_TT_URI . '/assets/js/editor-headings.js', array( 'wp-hooks', 'wp-compose', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-data', 'wp-i18n' ), fxt_tt_asset_version( '/assets/js/editor-headings.js' ), true );
 }
 add_action( 'enqueue_block_editor_assets', 'fxt_tt_editor_lists' );
+
+/**
+ * Version string for a theme asset: theme version plus the file's
+ * modification time, so a changed file is loaded even when the theme
+ * version stays the same.
+ *
+ * @param string $path Theme URL or path inside the theme (/assets/...).
+ * @return string
+ */
+function fxt_tt_asset_version( $path ) {
+	$relative = 0 === strpos( $path, FXT_TT_URI ) ? substr( $path, strlen( FXT_TT_URI ) ) : $path;
+	$file     = get_template_directory() . '/' . ltrim( $relative, '/' );
+	$time     = file_exists( $file ) ? (int) filemtime( $file ) : 0;
+	return $time ? FXT_TT_VERSION . '.' . $time : FXT_TT_VERSION;
+}

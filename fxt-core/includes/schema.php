@@ -152,12 +152,36 @@ final class Schema {
 	}
 
 	/**
+	 * Broker Post fields (1.5.2): broker, breadcrumb topic, H1, SEO title, meta description.
+	 *
+	 * @return array
+	 */
+	public static function broker_post() {
+		return array_merge(
+			array(
+				'fxt_broker_id'  => array(
+					'type'      => 'post',
+					'post_type' => Content_Types::BROKER,
+					'label'     => __( 'Broker', 'fxt-core' ),
+					'help'      => __( 'The Broker Review this post belongs to. Its address starts with the broker\'s slug: /{broker-slug}/{post-slug}/. Change the post slug in the sidebar (Summary > URL).', 'fxt-core' ),
+				),
+				'fxt_breadcrumb' => array(
+					'type'  => 'text',
+					'label' => __( 'Breadcrumb topic', 'fxt-core' ),
+					'help'  => __( 'Last item of the breadcrumb ({Broker} > {Topic}), e.g. "Account Types". Empty: the post title.', 'fxt-core' ),
+				),
+			),
+			self::page_seo()
+		);
+	}
+
+	/**
 	 * Post types that show the author line in their header.
 	 *
 	 * @return string[]
 	 */
 	public static function byline_types() {
-		return array( 'post', 'page', Content_Types::BROKER, Content_Types::EVIDENCE );
+		return array( 'post', 'page', Content_Types::BROKER, Content_Types::EVIDENCE, Content_Types::BROKER_POST );
 	}
 
 	/**
@@ -400,7 +424,7 @@ final class Schema {
 				'type'   => 'repeater',
 				'label'  => __( 'Test timeline', 'fxt-core' ),
 				'fields' => array(
-					'at'    => array( 'type' => 'datetime', 'label' => __( 'Date and time', 'fxt-core' ) ),
+					'at'    => array( 'type' => 'datetime', 'label' => __( 'Date and time', 'fxt-core' ), 'time_optional' => true, 'help' => __( 'The time is optional: without it the page shows the date only.', 'fxt-core' ) ),
 					'title' => array( 'type' => 'text', 'label' => __( 'Step', 'fxt-core' ) ),
 					'note'  => array( 'type' => 'text', 'label' => __( 'Note', 'fxt-core' ) ),
 					'ref'   => array( 'type' => 'text', 'label' => __( 'Test ID (optional)', 'fxt-core' ) ),
@@ -630,6 +654,7 @@ final class Schema {
 	 */
 	public static function author() {
 		return array(
+			'fxt_noindex'    => array( 'type' => 'checkbox', 'label' => __( 'Hide this author page from search engines', 'fxt-core' ), 'help' => __( 'Adds noindex to the author page and leaves it out of the author sitemap (/author-sitemap.xml).', 'fxt-core' ) ),
 			'fxt_role_title' => array( 'type' => 'text', 'label' => __( 'Role / title', 'fxt-core' ) ),
 			'fxt_short_bio'  => array( 'type' => 'textarea', 'label' => __( 'Short bio (bylines and author boxes)', 'fxt-core' ) ),
 			'fxt_avatar_id'  => array( 'type' => 'media', 'label' => __( 'Profile photo', 'fxt-core' ) ),
@@ -731,7 +756,7 @@ final class Schema {
 					'method_text'  => array( 'type' => 'text', 'label' => __( 'Link text', 'fxt-core' ), 'placeholder' => __( 'How we run payment tests', 'fxt-core' ) ),
 				),
 			),
-			'sitemap_enabled'      => array( 'type' => 'checkbox', 'label' => __( 'XML sitemap at /sitemap_index.xml', 'fxt-core' ), 'help' => __( 'Lists published, indexable posts, pages, Broker Reviews and Test Evidence for search engines, and adds it to robots.txt. Turned off automatically while an SEO plugin provides its own sitemap. Off: the WordPress sitemap (/wp-sitemap.xml) is used.', 'fxt-core' ) ),
+			'sitemap_enabled'      => array( 'type' => 'checkbox', 'tab' => 'sitemap', 'label' => __( 'XML sitemap at /sitemap_index.xml', 'fxt-core' ), 'help' => __( 'Lists published, indexable posts, pages, Broker Reviews, Test Evidence, Broker Posts and author pages for search engines, and adds it to robots.txt. Turned off automatically while an SEO plugin provides its own sitemap. Off: the WordPress sitemap (/wp-sitemap.xml) is used.', 'fxt-core' ) ),
 
 			// Tab "Source labels": display only. Source identifiers, classifications
 			// and the "Needs review" rule never change with these texts.

@@ -37,6 +37,11 @@ final class Admin {
 				'fxt-markets'   => array( __( 'Broker data: tested residents', 'fxt-core' ), array( 'fxt_markets' ) ),
 				'fxt-sources'   => array( __( 'Broker data: sources', 'fxt-core' ), array( 'fxt_sources' ) ),
 			),
+			// 1.5.2: Broker Posts.
+			Content_Types::BROKER_POST => array(
+				'fxt-broker-post'     => array( __( 'Broker Post: broker and breadcrumb', 'fxt-core' ), array( 'fxt_broker_id', 'fxt_breadcrumb' ) ),
+				'fxt-broker-post-seo' => array( __( 'Broker Post: H1, SEO title and meta description', 'fxt-core' ), array( 'fxt_h1', 'fxt_seo_title', 'fxt_meta_description' ) ),
+			),
 			// 1.5.1: Pages (homepage, About and every other page).
 			'page'                  => array(
 				'fxt-page-seo' => array( __( 'Page: H1, SEO title and meta description', 'fxt-core' ), array( 'fxt_h1', 'fxt_seo_title', 'fxt_meta_description' ) ),
@@ -59,6 +64,9 @@ final class Admin {
 	private static function schema_for( $post_type ) {
 		if ( Content_Types::BROKER === $post_type ) {
 			return Schema::broker();
+		}
+		if ( Content_Types::BROKER_POST === $post_type ) {
+			return Schema::broker_post();
 		}
 		return 'page' === $post_type ? Schema::page_seo() : Schema::evidence();
 	}
@@ -554,7 +562,7 @@ final class Admin {
 		if ( ! $screen || ! in_array( $screen->post_type, array( Content_Types::BROKER, Content_Types::EVIDENCE ), true ) ) {
 			return;
 		}
-		wp_enqueue_script( 'fxt-core-editor-panel', FXT_CORE_URL . 'assets/js/editor-panel.js', array( 'wp-plugins', 'wp-element', 'wp-components', 'wp-i18n', 'wp-editor' ), FXT_CORE_VERSION, true );
+		wp_enqueue_script( 'fxt-core-editor-panel', FXT_CORE_URL . 'assets/js/editor-panel.js', array( 'wp-plugins', 'wp-element', 'wp-components', 'wp-i18n', 'wp-editor' ), fxt_core_asset_version( 'assets/js/editor-panel.js' ), true );
 		$is_broker = Content_Types::BROKER === $screen->post_type;
 		wp_localize_script(
 			'fxt-core-editor-panel',
@@ -582,6 +590,7 @@ final class Admin {
 			'review'    => __( 'Review page', 'fxt-core' ),
 			'directory' => __( 'Broker Reviews filters', 'fxt-core' ),
 			'sources'   => __( 'Source labels', 'fxt-core' ),
+			'sitemap'   => __( 'XML sitemap', 'fxt-core' ),
 		);
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- tab navigation only.
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general';
@@ -603,6 +612,8 @@ final class Admin {
 			echo '<p>' . esc_html__( 'Text of the filter panel and results on the Broker Reviews page. This only changes what visitors read: broker data, filter keys and filtering logic stay the same.', 'fxt-core' ) . '</p>';
 		} elseif ( 'sources' === $tab ) {
 			echo '<p>' . esc_html__( 'How source labels (Tested, Verified at source, Broker-stated...) look on the site. Display only: the source chosen for each fact, its colour and the "Needs review" rule do not change. Labels typed inside text with the Source label format keep their own text.', 'fxt-core' ) . '</p>';
+		} elseif ( 'sitemap' === $tab ) {
+			echo '<p>' . esc_html__( 'The sitemap lists published, indexable posts, pages, Broker Reviews, Test Evidence, Broker Posts and author pages for search engines. It is built from the current content on every request.', 'fxt-core' ) . '</p>';
 		} elseif ( 'review' === $tab ) {
 			echo '<p>' . esc_html__( 'Default texts of broker reviews that depend on the visitor\'s country. Per country: Broker Reviews > Countries. Per broker and country: Broker data: conditions by country on each review. When a broker does not accept residents of a country, review sections wrapped in a "Country eligibility section" block are hidden and the Trader verdict block shows the verdict below (or the country row\'s own verdict).', 'fxt-core' ) . '</p>';
 		} else {
@@ -620,7 +631,11 @@ final class Admin {
 		}
 		echo '</div>';
 		submit_button();
-		echo '</form></div>';
+		echo '</form>';
+		if ( 'sitemap' === $tab ) {
+			Sitemap::render_status();
+		}
+		echo '</div>';
 	}
 
 	/* ---------------------------------------------------------------------
@@ -674,21 +689,21 @@ final class Admin {
 	public static function assets( $hook ) {
 		$screen = get_current_screen();
 		$ours   = $screen && (
-			in_array( $screen->post_type, array( Content_Types::BROKER, Content_Types::EVIDENCE, 'page' ), true )
+			in_array( $screen->post_type, array( Content_Types::BROKER, Content_Types::EVIDENCE, Content_Types::BROKER_POST, 'page' ), true )
 			|| in_array( $screen->taxonomy, array( Content_Types::MARKET, Content_Types::PLATFORM ), true )
 			|| in_array( $hook, array( 'profile.php', 'user-edit.php', 'settings_page_fxt-settings', 'appearance_page_fxt-demo' ), true )
 		);
 		if ( ! $ours ) {
 			return;
 		}
-		wp_enqueue_style( 'fxt-core-admin', FXT_CORE_URL . 'assets/css/admin.css', array(), FXT_CORE_VERSION );
+		wp_enqueue_style( 'fxt-core-admin', FXT_CORE_URL . 'assets/css/admin.css', array(), fxt_core_asset_version( 'assets/css/admin.css' ) );
 		// Native media library for image fields (evidence screenshots and
 		// galleries, author photo). The block editor does not always load it.
 		$media = in_array( $hook, array( 'profile.php', 'user-edit.php' ), true ) || ( $screen && in_array( $screen->post_type, array( Content_Types::BROKER, Content_Types::EVIDENCE ), true ) && in_array( $hook, array( 'post.php', 'post-new.php' ), true ) );
 		if ( $media ) {
 			wp_enqueue_media();
 		}
-		wp_enqueue_script( 'fxt-core-admin', FXT_CORE_URL . 'assets/js/admin.js', $media ? array( 'media-editor' ) : array(), FXT_CORE_VERSION, true );
+		wp_enqueue_script( 'fxt-core-admin', FXT_CORE_URL . 'assets/js/admin.js', $media ? array( 'media-editor' ) : array(), fxt_core_asset_version( 'assets/js/admin.js' ), true );
 		wp_localize_script(
 			'fxt-core-admin',
 			'fxtCoreAdmin',

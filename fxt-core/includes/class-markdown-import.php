@@ -52,7 +52,7 @@ class Markdown_Import {
 	}
 
 	/**
-	 * Row action "Import Markdown" on the Broker Reviews and Test Evidence lists.
+	 * Row action "Import Markdown" on the Broker Reviews, Broker Posts and Test Evidence lists.
 	 *
 	 * @param array    $actions Actions.
 	 * @param \WP_Post $post    Post.
@@ -71,7 +71,7 @@ class Markdown_Import {
 	 * @return string[]
 	 */
 	public static function post_types() {
-		return array( Content_Types::BROKER, Content_Types::EVIDENCE );
+		return array( Content_Types::BROKER, Content_Types::BROKER_POST, Content_Types::EVIDENCE );
 	}
 
 	/**
@@ -85,6 +85,11 @@ class Markdown_Import {
 				'file'  => 'broker-review-template.md',
 				'title' => __( 'Broker Review template', 'fxt-core' ),
 				'type'  => Content_Types::BROKER,
+			),
+			'broker-post'   => array(
+				'file'  => 'broker-post-template.md',
+				'title' => __( 'Broker Post template', 'fxt-core' ),
+				'type'  => Content_Types::BROKER_POST,
 			),
 			'test-evidence' => array(
 				'file'  => 'test-evidence-template.md',
@@ -177,7 +182,8 @@ class Markdown_Import {
 		if ( '' === trim( $markdown ) ) {
 			return new \WP_Error( 'fxt_markdown_empty', __( 'There is no Markdown to import.', 'fxt-core' ), array( 'status' => 400 ) );
 		}
-		$converter = new Markdown( array( __CLASS__, 'check_image' ), Content_Types::BROKER === get_post_type( (int) $request['post_id'] ) );
+		// [[affiliate-cta]]: Broker Reviews and Broker Posts (the button uses the linked broker).
+		$converter = new Markdown( array( __CLASS__, 'check_image' ), in_array( get_post_type( (int) $request['post_id'] ), array( Content_Types::BROKER, Content_Types::BROKER_POST ), true ) );
 		$result    = $converter->convert( $markdown );
 		$counts    = array();
 		self::count( $result['blocks'], $counts );
@@ -257,7 +263,7 @@ class Markdown_Import {
 	}
 
 	/**
-	 * Editor panel on Broker Review and Test Evidence screens.
+	 * Editor panel on Broker Review, Broker Post and Test Evidence screens.
 	 */
 	public static function editor_assets() {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
@@ -268,10 +274,10 @@ class Markdown_Import {
 			'fxt-core-markdown-import',
 			FXT_CORE_URL . 'assets/js/markdown-import.js',
 			array( 'wp-plugins', 'wp-element', 'wp-components', 'wp-data', 'wp-blocks', 'wp-block-editor', 'wp-api-fetch', 'wp-i18n', 'wp-notices', 'wp-editor', 'wp-edit-post', 'wp-dom-ready' ),
-			FXT_CORE_VERSION,
+			fxt_core_asset_version( 'assets/js/markdown-import.js' ),
 			true
 		);
-		wp_enqueue_style( 'fxt-core-markdown-import', FXT_CORE_URL . 'assets/css/markdown-import.css', array(), FXT_CORE_VERSION );
+		wp_enqueue_style( 'fxt-core-markdown-import', FXT_CORE_URL . 'assets/css/markdown-import.css', array(), fxt_core_asset_version( 'assets/css/markdown-import.css' ) );
 		$templates = array();
 		foreach ( self::templates() as $key => $template ) {
 			$templates[] = array(
@@ -306,6 +312,14 @@ class Markdown_Import {
 			self::PAGE,
 			array( __CLASS__, 'page' )
 		);
+		// Same help page, also reachable from the Broker Posts menu.
+		add_submenu_page(
+			'edit.php?post_type=' . Content_Types::BROKER_POST,
+			__( 'Markdown import', 'fxt-core' ),
+			__( 'Markdown import', 'fxt-core' ),
+			'edit_posts',
+			'edit.php?post_type=' . Content_Types::BROKER . '&page=' . self::PAGE
+		);
 	}
 
 	/**
@@ -326,12 +340,12 @@ class Markdown_Import {
 			array( '---', __( 'Separator', 'fxt-core' ) ),
 			array( '![alt text](https://.../image.jpg "Caption")', __( 'Image (on its own line; only valid, reachable images)', 'fxt-core' ) ),
 			array( '```', __( 'Code', 'fxt-core' ) ),
-			array( '[[affiliate-cta]] or [[affiliate-cta label="Open an account"]]', __( 'Affiliate CTA button (Broker Reviews; the link is the broker\'s Affiliate URL)', 'fxt-core' ) ),
+			array( '[[affiliate-cta]] or [[affiliate-cta label="Open an account"]]', __( 'Affiliate CTA button (Broker Reviews and Broker Posts; the link is the broker\'s Affiliate URL)', 'fxt-core' ) ),
 		);
 		echo '<div class="wrap"><h1>' . esc_html__( 'Markdown import', 'fxt-core' ) . '</h1>';
-		echo '<p>' . esc_html__( 'Markdown is imported inside the editor of a Broker Review or a Test Evidence record: upload a .md file or paste Markdown, check the preview, then append it to the content or replace the content. The result is ordinary blocks you can edit. Only the post content changes: Broker data, Test Evidence data and other settings are not touched.', 'fxt-core' ) . '</p>';
+		echo '<p>' . esc_html__( 'Markdown is imported inside the editor of a Broker Review, a Broker Post or a Test Evidence record: upload a .md file or paste Markdown, check the preview, then insert it at the selected block, add it at the end or replace the content. The result is ordinary blocks you can edit. Only the post content changes: Broker data, Test Evidence data and other settings are not touched.', 'fxt-core' ) . '</p>';
 		echo '<h2>' . esc_html__( 'Import into a post', 'fxt-core' ) . '</h2>';
-		echo '<ol><li>' . esc_html__( 'Choose the Broker Review or Test Evidence record below (or use "Import Markdown" under its name in the Broker Reviews / Test Evidence list).', 'fxt-core' ) . '</li><li>' . esc_html__( 'The editor opens with the "Import Markdown" dialog. In the editor you can also open it with the Markdown button at the top right, in the ⋮ menu (Import Markdown…), or in the sidebar panel "Markdown import".', 'fxt-core' ) . '</li><li>' . esc_html__( 'Upload the .md file or paste the Markdown, choose Append or Replace, check the preview, import, then save (Update).', 'fxt-core' ) . '</li></ol>';
+		echo '<ol><li>' . esc_html__( 'Choose the Broker Review, Broker Post or Test Evidence record below (or use "Import Markdown" under its name in the Broker Reviews / Broker Posts / Test Evidence list).', 'fxt-core' ) . '</li><li>' . esc_html__( 'The editor opens with the "Import Markdown" dialog. In the editor you can also open it with the Markdown button at the top right, in the ⋮ menu (Import Markdown…), or in the sidebar panel "Markdown import".', 'fxt-core' ) . '</li><li>' . esc_html__( 'To insert at a given place, first click the block after which the Markdown should go (or an empty paragraph to fill). Upload the .md file or paste the Markdown, choose "At the selected position", "At the end" or "Replace", check the preview, import, then save (Update).', 'fxt-core' ) . '</li></ol>';
 		echo '<form method="get" action="' . esc_url( admin_url( 'admin.php' ) ) . '" class="fxt-md-pick">';
 		foreach ( self::post_types() as $type ) {
 			$object = get_post_type_object( $type );

@@ -46,7 +46,7 @@ if ( 'table' === $args['variant'] ) :
 			<thead><tr>
 				<th scope="col"><?php esc_html_e( 'Category', 'fxt-core' ); ?></th>
 				<th scope="col"><?php esc_html_e( 'Weight', 'fxt-core' ); ?></th>
-				<th scope="col"><?php esc_html_e( 'What we measure', 'fxt-core' ); ?></th>
+				<th scope="col"><?php esc_html_e( 'What I measure', 'fxt-core' ); ?></th>
 				<th scope="col"><?php esc_html_e( 'Evidence used', 'fxt-core' ); ?></th>
 			</tr></thead>
 			<tbody>

@@ -50,7 +50,7 @@ class Seo {
 	 */
 	public static function description( $post = null ) {
 		$post = get_post( $post );
-		if ( ! $post || ! in_array( $post->post_type, array( Content_Types::BROKER, 'page' ), true ) ) {
+		if ( ! $post || ! in_array( $post->post_type, array( Content_Types::BROKER, Content_Types::BROKER_POST, 'page' ), true ) ) {
 			return '';
 		}
 		$text = wp_strip_all_tags( (string) get_post_meta( $post->ID, self::META, true ) );
@@ -117,13 +117,24 @@ class Seo {
 	 * @return int 0 when none.
 	 */
 	public static function current_id() {
-		if ( is_singular( Content_Types::BROKER ) || is_page() ) {
+		if ( is_singular( array( Content_Types::BROKER, Content_Types::BROKER_POST ) ) || is_page() ) {
 			return (int) get_queried_object_id();
 		}
 		if ( is_home() && ! is_paged() && 'page' === get_option( 'show_on_front' ) ) {
 			return (int) get_option( 'page_for_posts' );
 		}
 		return 0;
+	}
+
+	/**
+	 * Content types with the H1 and SEO title fields: pages (1.5.1) and
+	 * Broker Posts (1.5.2).
+	 *
+	 * @param \WP_Post|null $post Post.
+	 * @return bool
+	 */
+	public static function has_seo_fields( $post ) {
+		return $post instanceof \WP_Post && in_array( $post->post_type, array( 'page', Content_Types::BROKER_POST ), true );
 	}
 
 	/**
@@ -137,7 +148,7 @@ class Seo {
 		if ( ! $post ) {
 			return '';
 		}
-		$custom = 'page' === $post->post_type ? trim( wp_strip_all_tags( (string) get_post_meta( $post->ID, 'fxt_h1', true ) ) ) : '';
+		$custom = self::has_seo_fields( $post ) ? trim( wp_strip_all_tags( (string) get_post_meta( $post->ID, 'fxt_h1', true ) ) ) : '';
 		return '' !== $custom ? $custom : get_the_title( $post );
 	}
 
@@ -149,7 +160,7 @@ class Seo {
 	 */
 	public static function custom_h1( $post = null ) {
 		$post = get_post( $post );
-		return $post && 'page' === $post->post_type ? trim( wp_strip_all_tags( (string) get_post_meta( $post->ID, 'fxt_h1', true ) ) ) : '';
+		return $post && self::has_seo_fields( $post ) ? trim( wp_strip_all_tags( (string) get_post_meta( $post->ID, 'fxt_h1', true ) ) ) : '';
 	}
 
 	/**
@@ -160,7 +171,7 @@ class Seo {
 	 */
 	public static function title( $post = null ) {
 		$post = get_post( $post );
-		if ( ! $post || 'page' !== $post->post_type ) {
+		if ( ! $post || ! self::has_seo_fields( $post ) ) {
 			return '';
 		}
 		$custom = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) get_post_meta( $post->ID, 'fxt_seo_title', true ) ) ) );
@@ -182,7 +193,7 @@ class Seo {
 			return $title;
 		}
 		$id = self::current_id();
-		if ( ! $id || 'page' !== get_post_type( $id ) ) {
+		if ( ! $id || ! self::has_seo_fields( get_post( $id ) ) ) {
 			return $title;
 		}
 		$text = self::title( $id );

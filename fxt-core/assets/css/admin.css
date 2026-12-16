@@ -199,3 +199,7 @@
 .fxt-gallery--unassigned [data-fxt-gallery-add] { display: none; }
 .fxt-gallery__assign select { max-width: 100%; margin: 4px 0; font-size: 12px; min-height: 26px; }
 .fxt-unassigned-notice { margin: 0 0 12px; }
+
+/* 1.5.1: date + optional time (Test timeline). */
+.fxt-datetime { display: flex; flex-wrap: wrap; gap: 8px; }
+.fxt-datetime input[type="date"], .fxt-datetime input[type="time"] { width: auto; min-width: 10rem; }

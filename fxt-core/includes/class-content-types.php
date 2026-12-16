@@ -14,8 +14,11 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Content_Types {
 
-	const BROKER   = 'fxt_broker';
-	const EVIDENCE = 'fxt_evidence';
+	const BROKER      = 'fxt_broker';
+	const EVIDENCE    = 'fxt_evidence';
+	// 1.5.2: articles about one broker at /{broker-slug}/{post-slug}/ (not the
+	// "broker_post" type of the previous theme, which stays untouched).
+	const BROKER_POST = 'fxt_broker_post';
 
 	const MARKET       = 'fxt_market';
 	const REGULATOR    = 'fxt_regulator';
@@ -27,6 +30,7 @@ final class Content_Types {
 	 */
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_post_types' ) );
+		add_action( 'init', array( __CLASS__, 'register_broker_posts' ) );
 		add_action( 'init', array( __CLASS__, 'register_taxonomies' ) );
 		add_action( 'init', array( __CLASS__, 'register_meta' ), 20 );
 	}
@@ -91,6 +95,45 @@ final class Content_Types {
 	}
 
 	/**
+	 * Broker Posts (1.5.2). Addresses are built by Broker_Posts (no rewrite
+	 * base of their own): /{broker-slug}/{post-slug}/.
+	 */
+	public static function register_broker_posts() {
+		register_post_type(
+			self::BROKER_POST,
+			array(
+				'labels'          => array(
+					'name'                  => __( 'Broker Posts', 'fxt-core' ),
+					'singular_name'         => __( 'Broker Post', 'fxt-core' ),
+					'add_new'               => __( 'Add New Broker Post', 'fxt-core' ),
+					'add_new_item'          => __( 'Add New Broker Post', 'fxt-core' ),
+					'edit_item'             => __( 'Edit Broker Post', 'fxt-core' ),
+					'new_item'              => __( 'New Broker Post', 'fxt-core' ),
+					'view_item'             => __( 'View Broker Post', 'fxt-core' ),
+					'view_items'            => __( 'View Broker Posts', 'fxt-core' ),
+					'search_items'          => __( 'Search Broker Posts', 'fxt-core' ),
+					'not_found'             => __( 'No broker posts found.', 'fxt-core' ),
+					'not_found_in_trash'    => __( 'No broker posts found in Trash.', 'fxt-core' ),
+					'all_items'             => __( 'All Broker Posts', 'fxt-core' ),
+					'menu_name'             => __( 'Broker Posts', 'fxt-core' ),
+					'item_published'        => __( 'Broker Post published.', 'fxt-core' ),
+					'item_updated'          => __( 'Broker Post updated.', 'fxt-core' ),
+				),
+				'public'          => true,
+				'show_in_rest'    => true,
+				'menu_icon'       => 'dashicons-media-document',
+				'menu_position'   => 21,
+				'has_archive'     => false,
+				'rewrite'         => false,
+				'query_var'       => false,
+				'capability_type' => 'post',
+				'map_meta_cap'    => true,
+				'supports'        => array( 'title', 'editor', 'excerpt', 'thumbnail', 'author', 'revisions', 'custom-fields' ),
+			)
+		);
+	}
+
+	/**
 	 * Markets (countries) and broker classification taxonomies.
 	 */
 	public static function register_taxonomies() {
@@ -150,6 +193,7 @@ final class Content_Types {
 		self::register_set( 'post', Schema::broker(), self::BROKER );
 		self::register_set( 'post', Schema::evidence(), self::EVIDENCE );
 		self::register_set( 'post', Schema::page_seo(), 'page' );
+		self::register_set( 'post', Schema::broker_post(), self::BROKER_POST );
 		foreach ( Schema::byline_types() as $post_type ) {
 			self::register_set( 'post', Schema::byline(), $post_type );
 		}

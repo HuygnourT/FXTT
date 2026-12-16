@@ -53,6 +53,8 @@ The importer:
 | **Page H1, SEO title, meta description** (1.5.1): homepage, About and every other page | Pages > *page*: box **Page: H1, SEO title and meta description** below the editor. Empty H1 = page title; empty SEO title = "{H1} - FX Trading Today" | The page heading, `<title>`, `<meta name="description">` |
 | **Comparison footnote** (1.5.1) | Edit the Compare page > the "Broker comparison" block > type in the line right under the table preview (bold, italic, links). Empty = hidden | Under the comparison table |
 | **How to read this comparison** (1.5.1) | Ordinary blocks in the Compare page content (group, heading, list, paragraph): edit, add, remove, reorder like any content | Compare page |
+| **Broker Posts** (1.5.2): articles about one broker at `/{broker-slug}/{post-slug}/` | **Broker Posts** menu > Add New. Box **Broker Post: broker and breadcrumb** (Broker, Breadcrumb topic) and **Broker Post: H1, SEO title and meta description**; slug in the sidebar (Summary > URL); featured image and author in the sidebar | The post page, breadcrumb, `/broker-posts-sitemap.xml`, the author page |
+| **Author page hidden from search engines** (1.5.2) | Users > *user* > FX Trading Today author profile > "Hide this author page from search engines" | noindex on the author page, `/author-sitemap.xml` |
 | **Content export / import** (1.4.9): copy all content from production to staging | **Tools > Content export / import** (administrators) | The whole site that receives the file |
 | Country-specific messages (all brokers in one country) | Broker Reviews > Countries > *country*: "Country context: …" (3 fields) | Overrides the Settings defaults for that country |
 | Broker + country message and **Trader verdict for this country** | Broker Reviews > *broker* > Broker data: tested residents > *country*: "Country context message", "Trader verdict for this country" | Highest priority for that broker and country |
@@ -338,13 +340,14 @@ Notes: plugins that store their own data in separate database tables (form entri
 
 ## 3p. XML sitemap
 
-- **Index**: `/sitemap_index.xml`. **Child sitemaps**: `/post-sitemap.xml`, `/page-sitemap.xml`, `/broker-reviews-sitemap.xml`, `/test-evidence-sitemap.xml` (any other public content type gets its own), then `-sitemap2.xml`, `-sitemap3.xml`... beyond 1000 addresses per file (filter `fxt_sitemap_max_urls`).
+- **Index**: `/sitemap_index.xml`. **Child sitemaps**: `/post-sitemap.xml`, `/page-sitemap.xml`, `/broker-reviews-sitemap.xml`, `/test-evidence-sitemap.xml`, `/broker-posts-sitemap.xml`, `/author-sitemap.xml` (any other public content type gets its own), then `-sitemap2.xml`, `-sitemap3.xml`... beyond 1000 addresses per file (filter `fxt_sitemap_max_urls`).
 - **Contains**: published content of public types, with its canonical address (permalink) and last modification date. The home page appears once.
 - **Left out**: drafts, pending, scheduled, private and password-protected content, media pages, and noindex content: "Hide from search engines" in the editor (Summary panel; also adds `noindex, follow` to that page), or the noindex setting of Yoast SEO, Rank Math or SEOPress.
-- **Always current**: built from the database on every request, so publishing, editing, trashing or deleting shows up at once (clear a page cache if one stores `.xml` addresses).
+- **Always current**: built from the database on every request, so publishing, editing, trashing or deleting shows up at once. The responses tell page caches not to store them (`Cache-Control: no-cache`, `X-LiteSpeed-Cache-Control: no-cache`, `DONOTCACHEPAGE`), and publishing, unpublishing or deleting listed content, changing noindex or a Broker Post's broker, or deleting a user purges every sitemap address from LiteSpeed Cache, WP Rocket, W3 Total Cache, WP Super Cache and SiteGround Optimizer (hook `fxt_sitemap_purge` for others). A CDN cache (Cloudflare, Hostinger CDN) is purged there.
+- **Status and refresh** (Settings > FX Trading Today > **XML sitemap**, 1.5.2 update): the on/off switch (moved from General, value kept), who provides the sitemap (this one, an SEO plugin, or WordPress), a robots.txt file or "Discourage search engines" warning, a table of child sitemaps with links, address counts and last change, **published Broker Posts not listed and why** (no broker, broker not published, reserved broker slug, password, noindex) with edit links, the number of unpublished Broker Posts, **authors with content not listed and why** (profile or SEO plugin noindex, or all their content hidden). **Refresh sitemap** rebuilds the sitemap address rules and purges the caches above.
 - **Format**: sitemap protocol 0.9, UTF-8, `Content-Type: application/xml; charset=UTF-8`, `X-Robots-Tag: noindex, follow` (the file itself is not a search result).
 - **robots.txt**: adds `Sitemap: https://your-site/sitemap_index.xml` when the site is visible to search engines (Settings > Reading). A physical `robots.txt` file on the server replaces WordPress' virtual one: add the line there by hand.
-- **One sitemap only**: while it is on, the WordPress sitemap is off and `/wp-sitemap.xml` and `/sitemap.xml` redirect (301) to `/sitemap_index.xml`. When Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework or Squirrly provides a sitemap, this one stays off and leaves those addresses to the plugin. Switch it off in Settings > FX Trading Today > General to use the WordPress sitemap.
+- **One sitemap only**: while it is on, the WordPress sitemap is off and `/wp-sitemap.xml` and `/sitemap.xml` redirect (301) to `/sitemap_index.xml`. When Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework or Squirrly provides a sitemap, this one stays off and leaves those addresses to the plugin. Switch it off in Settings > FX Trading Today > XML sitemap to use the WordPress sitemap. With an SEO plugin, Broker Posts and author pages are listed by that plugin: include the content type "Broker Posts" and the author sitemap in its settings.
 - **Permalinks**: with "Post name" or other pretty permalinks the addresses above are used; with plain permalinks the sitemap is at `/?fxt_sitemap=index` (robots.txt points there). Rewrite rules are refreshed automatically after an update or a change of these settings.
 
 ## 3q. Version 1.5.1 rules
@@ -364,9 +367,42 @@ Notes: plugins that store their own data in separate database tables (form entri
   - Country changes refresh the table in place; rows appear and disappear with the data.
   - **Comparison footnote**: block setting, edited right under the table preview in the editor (bold, italic, links); shown under the table, empty = hidden. Blocks saved earlier show the previous note text until edited.
   - **How to read this comparison**: ordinary blocks in the page content. Pages that still referenced the theme pattern are converted once by the update (same blocks and look; a revision keeps the previous version).
+- **Test timeline: time optional**: in Test Evidence > Evidence: summary and timeline, "Date and time" has a date box and a time box. Leave the time empty and the page shows the date only (no "TBD"). Before, a date without a time was not saved at all (the browser's combined date-time box needs both). Other date-time fields (spread, execution and support tests, withdrawal requested / received) are unchanged.
 - Demo: SEO title and description for Home, description for About, H1 and description for Compare (sample texts), a sample comparison footnote.
 - Content export / import: the new page fields and the footnote are part of the export.
 - Theme and plugin version 1.5.1.
+
+## 3r. Version 1.5.2 rules
+
+- **Methodology**: the score table's third column reads "What I measure" (weights, content and calculation unchanged).
+- **Author sitemap** `/author-sitemap.xml`, listed in `/sitemap_index.xml`:
+  - Author pages of users with published, indexable articles, Broker Reviews, Test Evidence or Broker Posts; last change = newest of that content or the last profile update.
+  - Left out: authors with no published content (or only drafts, or only noindex content), "Hide this author page from search engines" in the profile (also adds noindex to the author page), Yoast "noindex author" and Rank Math noindex.
+  - Built on each request; off with the rest of the sitemap while an SEO plugin provides its own.
+- **Broker Posts** (new content type `fxt_broker_post`, separate from the old theme's "Broker posts (old)", Broker Reviews and Test Evidence):
+  - **Broker Posts** menu: create, edit, publish, delete; list with Broker and Address columns and a broker filter.
+  - Gutenberg content (core blocks; the Broker data, Trading cost calculator and Affiliate CTA blocks use the linked broker automatically), featured image, author, excerpt as the lead.
+  - **Address** `/{broker-slug}/{post-slug}/`: the broker slug comes from the linked Broker Review; the post slug is edited in the sidebar (Summary > URL), independently from the title, H1 and SEO title. The same slug can be used under different brokers (`/exness/account-types/`, `/vantage/account-types/`).
+  - **No conflicts**: pages, reviews, evidence, categories, authors and other existing addresses always keep their address (an existing page at `/exness/faq/` wins; a Broker Post with that slug gets `faq-2`). First segments used by content types or taxonomies are never taken. Unknown addresses answer 404 (no guessed redirect).
+  - **301 redirects**: when a published post's slug, its broker or the broker's slug changes, the previous addresses redirect to the new one (last 20 kept per post). `?p=ID` addresses redirect to the canonical address. Drafts use the plain preview address.
+  - **Breadcrumb**: Home > {Broker} (link to the review) > {Breadcrumb topic}, with BreadcrumbList structured data. Breadcrumb topic: its own field, else the post title.
+  - **SEO**: H1 (default: title), SEO title (default: "{H1} - FX Trading Today"), meta description, canonical URL; "Hide from search engines" in the Summary panel; SEO plugins keep control as on pages.
+  - **Sitemap**: `/broker-posts-sitemap.xml` with published, indexable posts linked to a published broker.
+  - Author pages list Broker Posts with the articles.
+- **Markdown import** (1.5.2 update):
+  - Also on **Broker Posts**: "Import Markdown" under each post in the list, the editor button, the ⋮ menu and the sidebar panel; **Broker Post template** (`broker-post-template.md`) on Broker Reviews > Markdown import (also linked in the Broker Posts menu); `[[affiliate-cta]]` uses the linked broker.
+  - New choice **At the selected position** (Broker Reviews, Broker Posts, Test Evidence): click a block first, then open Import Markdown. The blocks go right after the selected block (after the last one of a multi-selection), inside the same group or column; after a whole list when a list item is selected; a selected empty paragraph is filled. It is the default when a block is selected. Without a selection the choice is not offered and the dialog explains how to use it. **At the end** and **Replace existing content** (with confirmation) work as before. Undo restores the previous content; nothing is saved until Update.
+- Phones: long "sample data" notes wrap; the article / Broker Post content column never grows wider than the screen.
+- Demo: three Broker Posts (sample data): `/exness/account-types/`, `/exness/deposit-and-withdrawal/`, `/icmarkets/trading-fees/`.
+- Content export / import: Broker Posts, their broker link (remapped), breadcrumb, SEO fields and earlier addresses are exported; addresses on staging use the staging domain.
+- Theme and plugin version 1.5.2.
+- **Country content block** (1.5.2 update, block inserter: FX Trading Today > Country content): different content for the visitor's country situation.
+  - Four fixed cases, each holding any blocks: **No country selected**; **Restricted** (the broker does not accept residents of the selected country: the country is not ticked in its "Accepting residents" list); **Accepted** (the country is ticked); **Not confirmed** (optional: the broker's list is not set yet, or no broker is linked; empty = nothing shown). The same rules as the review pages; a country is never shown as accepted without data.
+  - **{nation}** anywhere in the text of a case shows the selected country's name (also inside attributes such as a link title). While no country is selected it shows the fallback text from the block settings ("your country" by default).
+  - **Broker**: by default the Broker Review being shown, or the broker of a Broker Post; choose one in the block settings for other pages.
+  - Only the visitor's case is visible. When the visitor picks another country the content switches at once without a reload, on every page type, and also when a page cache served the page for another country. Search engines (no country) see the "No country selected" case.
+  - No wrapper element: the inner blocks are styled like the rest of the content (headings, spacing).
+- **Asset versions** (1.5.2 update): theme and plugin CSS / JS addresses end with the version plus the file's change time (`?ver=1.5.2.1797353026`), so after installing an updated zip with the same version, browsers, LiteSpeed Cache and CDNs load the new files (new blocks appear in the editor without clearing caches).
 
 ## 4. Country, cache, privacy
 
@@ -563,7 +599,28 @@ The sitemap schema check uses the element structure of the sitemaps.org 0.9 sche
 - **Footnote and read guide**: demo footnote under the table with bold and link; earlier blocks keep the previous note; kept after a country change; edited in the editor with bold and italic; empty = hidden; the read guide is valid core blocks, edited as a block; a page still holding the pattern reference is converted with a revision.
 - Phone 360 px; export / import carries the page fields and blocks to staging; version 1.5.1; PHP logs clean.
 
+Test timeline (6/6): separate date and time inputs with existing values split, also in new rows; a step saved without a time keeps its date, other steps unchanged; the page shows the date only for it (no TBD) and date + time for the others; sanitizing keeps date only or date + time and drops a time without a date; other date-time fields still need a time; PHP log clean.
+
 Regression: every demo item renders without PHP errors in three country states and is valid in Gutenberg (24), no horizontal scroll on key pages at 360 px.
+
+## 6q. Acceptance checks (version 1.5.2, WordPress 6.8.3, production + staging)
+
+40/40 checks:
+- Methodology column "What I measure", weights total unchanged.
+- Author sitemap: in the index, valid; author with content and its last change; new author, draft-only author and admin left out; added when content is published (also Broker Posts only); profile option hides it and adds noindex; Yoast noindex respected; back after unticking.
+- Broker Posts: demo address 200 with canonical; breadcrumb Home > Exness (review link) > Account Types and valid BreadcrumbList; one H1, SEO title, one description; broker data and calculator from the linked broker; custom H1 and default SEO title; existing addresses unchanged; unknown addresses 404 without guessed redirects.
+- Admin: menu, list columns and broker filter; new post with broker, H1, description, featured image and author; same slug under another broker; breadcrumb topic edited independently; slug change and broker change with 301 from every earlier address; editor URL panel `/{broker}/` + editable slug; valid blocks; broker slug change moves posts with a 301; page at the same path wins (`faq-2`); drafts use the preview address; `?p=` 301 to the canonical address.
+- Sitemaps: Broker Posts sitemap exactly the published, indexable posts with a broker; noindex Broker Post; index valid; SEO plugin present: sitemaps and title left to it.
+- Export / import to staging: Broker Posts with broker link, addresses, breadcrumb and sitemap; staging author sitemap.
+- Phone 360 px; demo marking; version 1.5.2; PHP logs clean.
+
+Markdown import update (13/13): Broker Posts row action, menu link, help page picker and template; `[[affiliate-cta]]` in Broker Posts; default "At the selected position" naming the block; insertion right after a selected heading with the rest unchanged; inside a group; after a list for a selected list item; empty paragraph filled; no selection: choice not offered, default "At the end"; "At the end" with a selection; saved content valid and in order on the page; Replace with confirmation; same choice on Broker Reviews; PHP log clean.
+
+Sitemap status update (9/9): no-cache headers; XML sitemap tab with switch, index link and per-sitemap counts (Broker Posts, Authors); left-out Broker Posts with reasons and edit links, drafts counted; switch value kept after the move; left-out author with reason; publishing a Broker Post from the editor lists it at once and purges the index, Broker Posts and author sitemap addresses; Refresh sitemap rebuilds missing rules (author sitemap 200 again) and purges; SEO plugin message; PHP log clean. Re-run after it: 1.5.2 suite 40/40, Markdown import 13/13, regression 4/4.
+
+Country content block update (17/17): no country: only that case, {nation} = fallback; no wrapper (H2 keeps the content style); empty optional case prints nothing; Vietnam picked in the dialog: accepted case with "Vietnam" without reload; Singapore: restricted; reload renders the saved country on the server; {nation} in a link title; page cache copy for "no country" switched on load; broker review body re-rendered for Indonesia: restricted; page with a chosen broker (FP Markets) and its own fallback; page without broker: "Not confirmed"; phone 360 px; editor: block in the inserter, four labelled cases, saved and valid after reload; PHP log clean. Re-run after it: 1.5.2 suite 40/40, sitemap 9/9, Markdown import 13/13, regression 4/4.
+
+Also on this version: 1.5.1 suite 37/37, Test timeline 6/6, regression 4/4 (24 demo items in three country states, Gutenberg validity, phones).
 
 ## 7. Known differences from the prototype
 

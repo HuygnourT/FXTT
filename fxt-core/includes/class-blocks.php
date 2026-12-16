@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Blocks {
 
-	const BLOCKS = array( 'country-brokers', 'broker-cards', 'broker-compare', 'broker-data', 'evidence-data', 'score-weights', 'broker-directory', 'evidence-list', 'evidence-snapshot', 'post-byline', 'eligibility-section', 'trader-verdict', 'source-label', 'cost-calculator', 'affiliate-cta' );
+	const BLOCKS = array( 'country-brokers', 'broker-cards', 'broker-compare', 'broker-data', 'evidence-data', 'score-weights', 'broker-directory', 'evidence-list', 'evidence-snapshot', 'post-byline', 'eligibility-section', 'trader-verdict', 'source-label', 'cost-calculator', 'affiliate-cta', 'country-content', 'country-case' );
 
 	/** @var bool Whether the evidence viewer markup still has to be printed. */
 	private static $viewer_pending = false;
@@ -82,7 +82,7 @@ final class Blocks {
 			'fxt-core-blocks',
 			FXT_CORE_URL . 'assets/js/blocks-editor.js',
 			array( 'wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-server-side-render', 'wp-i18n', 'wp-data' ),
-			FXT_CORE_VERSION,
+			fxt_core_asset_version( 'assets/js/blocks-editor.js' ),
 			true
 		);
 		wp_set_script_translations( 'fxt-core-blocks', 'fxt-core', FXT_CORE_DIR . 'languages' );
@@ -99,7 +99,7 @@ final class Blocks {
 	 * Styles for the block sidebar controls (broker picker, checklists).
 	 */
 	public static function editor_ui_style() {
-		wp_enqueue_style( 'fxt-core-editor-ui', FXT_CORE_URL . 'assets/css/editor-ui.css', array( 'wp-components' ), FXT_CORE_VERSION );
+		wp_enqueue_style( 'fxt-core-editor-ui', FXT_CORE_URL . 'assets/css/editor-ui.css', array( 'wp-components' ), fxt_core_asset_version( 'assets/css/editor-ui.css' ) );
 	}
 
 	/**
@@ -308,7 +308,7 @@ final class Blocks {
 	 * Editor: inline "Source label" format for every rich text.
 	 */
 	public static function label_format() {
-		wp_enqueue_script( 'fxt-core-label-format', FXT_CORE_URL . 'assets/js/source-label-format.js', array( 'wp-rich-text', 'wp-block-editor', 'wp-components', 'wp-element', 'wp-i18n' ), FXT_CORE_VERSION, true );
+		wp_enqueue_script( 'fxt-core-label-format', FXT_CORE_URL . 'assets/js/source-label-format.js', array( 'wp-rich-text', 'wp-block-editor', 'wp-components', 'wp-element', 'wp-i18n' ), fxt_core_asset_version( 'assets/js/source-label-format.js' ), true );
 		wp_add_inline_script( 'fxt-core-label-format', 'window.fxtCoreLabels = ' . wp_json_encode( array( 'kinds' => Repository::label_names() ) ) . ';', 'before' );
 		wp_set_script_translations( 'fxt-core-label-format', 'fxt-core', FXT_CORE_DIR . 'languages' );
 	}

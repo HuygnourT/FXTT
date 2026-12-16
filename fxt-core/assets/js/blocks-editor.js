@@ -496,6 +496,85 @@
 	 * they are shown (eligibility section) or replaced (trader verdict).
 	 * ------------------------------------------------------------------ */
 
+	/* ---------------------------------------------------------------------
+	 * Country content (1.5.2 update): one fixed case per country situation.
+	 * ------------------------------------------------------------------ */
+
+	const COUNTRY_CASES = {
+		none: {
+			label: __( 'No country selected', 'fxt-core' ),
+			help: __( 'Shown until the visitor picks a country. {nation} shows the fallback text.', 'fxt-core' ),
+		},
+		restricted: {
+			label: __( 'Restricted: the broker does not accept residents of {nation}', 'fxt-core' ),
+			help: __( 'The country is not ticked in the broker\'s "Accepting residents" list.', 'fxt-core' ),
+		},
+		accepting: {
+			label: __( 'Accepted: the broker accepts residents of {nation}', 'fxt-core' ),
+			help: __( 'The country is ticked in the broker\'s "Accepting residents" list.', 'fxt-core' ),
+		},
+		unknown: {
+			label: __( 'Not confirmed (optional)', 'fxt-core' ),
+			help: __( 'The broker\'s "Accepting residents" list is not set yet, or no broker is linked. Leave empty to show nothing.', 'fxt-core' ),
+		},
+	};
+
+	registerBlockType( 'fxt/country-content', {
+		edit( props ) {
+			const a = props.attributes;
+			const brokers = useBrokers();
+			const blockProps = useBlockProps( { className: 'fxt-country-content' } );
+			return el(
+				'div',
+				blockProps,
+				el( InspectorControls, null, el( PanelBody, { title: __( 'Settings', 'fxt-core' ) },
+					brokers
+						? el( SelectControl, {
+							label: __( 'Broker', 'fxt-core' ),
+							value: a.brokerId ? String( a.brokerId ) : '',
+							options: [ { value: '', label: __( 'Broker of this page (default)', 'fxt-core' ) } ].concat( brokers.map( ( b ) => ( { value: String( b.id ), label: titleOf( b ) } ) ) ),
+							help: __( 'Default: the Broker Review being shown, or the broker of a Broker Post. Choose one for other pages.', 'fxt-core' ),
+							onChange: ( v ) => props.setAttributes( { brokerId: parseInt( v, 10 ) || 0 } ),
+						} )
+						: el( Spinner ),
+					el( TextControl, {
+						label: __( '{nation} while no country is selected', 'fxt-core' ),
+						value: a.nationFallback,
+						help: __( 'Write {nation} anywhere in the text of a case: it shows the name of the country the visitor selected.', 'fxt-core' ),
+						onChange: ( v ) => props.setAttributes( { nationFallback: v } ),
+					} )
+				) ),
+				el( 'p', { className: 'fxt-block-hint' }, __( 'Country content: visitors see only the case for their selected country. Write {nation} for the country name.', 'fxt-core' ) ),
+				el( InnerBlocks, {
+					allowedBlocks: [ 'fxt/country-case' ],
+					template: [
+						[ 'fxt/country-case', { case: 'none' } ],
+						[ 'fxt/country-case', { case: 'restricted' } ],
+						[ 'fxt/country-case', { case: 'accepting' } ],
+						[ 'fxt/country-case', { case: 'unknown' } ],
+					],
+					templateLock: 'all',
+				} )
+			);
+		},
+		save: () => el( InnerBlocks.Content ),
+	} );
+
+	registerBlockType( 'fxt/country-case', {
+		edit( props ) {
+			const info = COUNTRY_CASES[ props.attributes.case ] || COUNTRY_CASES.none;
+			const blockProps = useBlockProps( { className: 'fxt-country-case fxt-country-case--' + props.attributes.case } );
+			return el(
+				'div',
+				blockProps,
+				el( 'p', { className: 'fxt-country-case__label' }, info.label ),
+				el( 'p', { className: 'fxt-country-case__help' }, info.help ),
+				el( InnerBlocks, { templateLock: false, template: [ [ 'core/paragraph', {} ] ] } )
+			);
+		},
+		save: () => el( InnerBlocks.Content ),
+	} );
+
 	registerBlockType( 'fxt/eligibility-section', {
 		edit( props ) {
 			const blockProps = useBlockProps( { className: 'fxt-eligibility-section' } );

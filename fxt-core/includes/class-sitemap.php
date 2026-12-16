@@ -3,6 +3,7 @@
  * XML sitemap (1.5.0): /sitemap_index.xml and its child sitemaps.
  *
  *   /sitemap_index.xml           index of the child sitemaps
+ *   /author-sitemap.xml          author pages with published, indexable content (1.5.2)
  *   /{type}-sitemap.xml          published URLs of one content type
  *   /{type}-sitemap{N}.xml       next pages when a type has more URLs than the limit
  *
@@ -50,6 +51,249 @@ class Sitemap {
 		add_filter( 'wp_sitemaps_enabled', array( __CLASS__, 'core_sitemaps' ) );
 		add_filter( 'wp_robots', array( __CLASS__, 'robots_meta' ) );
 		add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'editor_assets' ) );
+		add_action( 'profile_update', array( __CLASS__, 'profile_changed' ) );
+		// Page caches: never keep an old sitemap (1.5.2 update).
+		add_action( 'transition_post_status', array( __CLASS__, 'content_changed' ), 10, 3 );
+		add_action( 'deleted_post', array( __CLASS__, 'schedule_purge' ) );
+		add_action( 'delete_user', array( __CLASS__, 'schedule_purge' ) );
+		add_action( 'updated_post_meta', array( __CLASS__, 'meta_changed' ), 10, 3 );
+		add_action( 'admin_post_fxt_sitemap_refresh', array( __CLASS__, 'refresh' ) );
+	}
+
+	/* ---------------------------------------------------------------------
+	 * Caches (1.5.2 update)
+	 * ------------------------------------------------------------------ */
+
+	/** @var bool Purge queued for the end of the request. */
+	private static $purge = false;
+
+	/**
+	 * All addresses of the sitemap (index, children, robots.txt).
+	 *
+	 * @return string[]
+	 */
+	public static function all_urls() {
+		$urls = array( self::url(), home_url( '/robots.txt' ) );
+		if ( self::active() ) {
+			foreach ( self::index_entries() as $entry ) {
+				$urls[] = $entry['url'];
+			}
+		}
+		return array_values( array_unique( $urls ) );
+	}
+
+	/**
+	 * Purge the sitemap addresses from known page caches (LiteSpeed Cache,
+	 * WP Rocket, W3 Total Cache, WP Super Cache, SiteGround Optimizer).
+	 */
+	public static function purge_caches() {
+		$urls = self::all_urls();
+		foreach ( $urls as $url ) {
+			do_action( 'litespeed_purge_url', $url ); // LiteSpeed Cache (Hostinger).
+			if ( function_exists( 'w3tc_flush_url' ) ) {
+				w3tc_flush_url( $url );
+			}
+			if ( function_exists( 'wpsc_delete_url_cache' ) ) {
+				wpsc_delete_url_cache( $url );
+			}
+			if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+				sg_cachepress_purge_cache( $url );
+			}
+		}
+		if ( function_exists( 'rocket_clean_files' ) ) {
+			rocket_clean_files( $urls );
+		}
+		/**
+		 * Sitemap addresses were purged (hook for other caches or a CDN).
+		 *
+		 * @param string[] $urls Addresses.
+		 */
+		do_action( 'fxt_sitemap_purge', $urls );
+	}
+
+	/**
+	 * Queue one purge at the end of the request.
+	 */
+	public static function schedule_purge() {
+		if ( self::$purge ) {
+			return;
+		}
+		self::$purge = true;
+		add_action( 'shutdown', array( __CLASS__, 'purge_caches' ), 1 );
+	}
+
+	/**
+	 * Something listed (or no longer listed) was published, changed or removed.
+	 *
+	 * @param string   $new  New status.
+	 * @param string   $old  Old status.
+	 * @param \WP_Post $post Post.
+	 */
+	public static function content_changed( $new, $old, $post ) {
+		if ( ( 'publish' === $new || 'publish' === $old ) && in_array( $post->post_type, self::post_types(), true ) ) {
+			self::schedule_purge();
+		}
+	}
+
+	/**
+	 * Noindex, broker link or author photo changed.
+	 *
+	 * @param int    $meta_id  Meta ID.
+	 * @param int    $post_id  Post ID.
+	 * @param string $meta_key Key.
+	 */
+	public static function meta_changed( $meta_id, $post_id, $meta_key ) {
+		if ( in_array( $meta_key, array( self::NOINDEX, 'fxt_broker_id', '_yoast_wpseo_meta-robots-noindex', 'rank_math_robots' ), true ) ) {
+			self::schedule_purge();
+		}
+	}
+
+	/**
+	 * Settings > XML sitemap > "Refresh sitemap": rebuild the address rules
+	 * and purge caches.
+	 */
+	public static function refresh() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'fxt-core' ), 403 );
+		}
+		check_admin_referer( 'fxt_sitemap_refresh' );
+		delete_option( self::REWRITE );
+		self::register();
+		flush_rewrite_rules( false );
+		update_option( self::REWRITE, FXT_CORE_VERSION . '|' . ( self::active() ? 1 : 0 ) . '|' . (string) get_option( 'permalink_structure' ), true );
+		self::purge_caches();
+		wp_safe_redirect( add_query_arg( array( 'page' => 'fxt-settings', 'tab' => 'sitemap', 'fxt-sitemap' => 'refreshed' ), admin_url( 'options-general.php' ) ) );
+		exit;
+	}
+
+	/* ---------------------------------------------------------------------
+	 * Status (Settings > FX Trading Today > XML sitemap)
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Why a published Broker Post is not listed ('' when it is).
+	 *
+	 * @param int $id Broker Post.
+	 * @return string
+	 */
+	private static function broker_post_reason( $id ) {
+		$broker = Broker_Posts::broker_of( $id );
+		if ( ! $broker ) {
+			return __( 'No broker chosen (box "Broker Post: broker and breadcrumb")', 'fxt-core' );
+		}
+		if ( 'publish' !== $broker->post_status ) {
+			/* translators: %s: broker name */
+			return sprintf( __( 'Its broker (%s) is not published', 'fxt-core' ), get_the_title( $broker ) );
+		}
+		if ( '' === Broker_Posts::path( $id ) ) {
+			return __( 'The broker slug is a reserved address (change the Broker Review slug)', 'fxt-core' );
+		}
+		if ( '' !== (string) get_post_field( 'post_password', $id ) ) {
+			return __( 'Password protected', 'fxt-core' );
+		}
+		if ( self::is_noindex( $id ) ) {
+			return __( '"Hide from search engines" is on (or noindex in an SEO plugin)', 'fxt-core' );
+		}
+		return '';
+	}
+
+	/**
+	 * Settings tab: what the sitemap holds and why items are left out.
+	 */
+	public static function render_status() {
+		$provider = self::seo_plugin_sitemap();
+		$active   = self::active();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only.
+		if ( isset( $_GET['fxt-sitemap'] ) && 'refreshed' === $_GET['fxt-sitemap'] ) {
+			echo '<div class="notice notice-success inline"><p>' . esc_html__( 'Sitemap refreshed: address rules rebuilt and cached copies purged.', 'fxt-core' ) . '</p></div>';
+		}
+		echo '<h2>' . esc_html__( 'Sitemap status', 'fxt-core' ) . '</h2>';
+		if ( '' !== $provider ) {
+			/* translators: %s: SEO plugin name */
+			echo '<div class="notice notice-warning inline"><p>' . esc_html( sprintf( __( '%s provides the XML sitemap of this site, so this one stays off (no duplicate sitemaps). Broker Posts and author pages are listed by that plugin: in its sitemap settings, include the content type "Broker Posts" and the author sitemap.', 'fxt-core' ), $provider ) ) . '</p></div>';
+		} elseif ( ! $active ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'The FX Trading Today sitemap is off: WordPress\' own sitemap (/wp-sitemap.xml) is used. Tick the box above and save to use /sitemap_index.xml with Broker Posts and author pages.', 'fxt-core' ) . '</p></div>';
+		}
+		if ( ! get_option( 'blog_public' ) ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Settings > Reading: "Discourage search engines" is ticked, so robots.txt does not list the sitemap.', 'fxt-core' ) . '</p></div>';
+		}
+		if ( file_exists( ABSPATH . 'robots.txt' ) ) {
+			/* translators: %s: sitemap address */
+			echo '<div class="notice notice-info inline"><p>' . esc_html( sprintf( __( 'A robots.txt file exists on the server, so WordPress\' robots.txt is not used. Add this line to it by hand: Sitemap: %s', 'fxt-core' ), self::url() ) ) . '</p></div>';
+		}
+		if ( $active ) {
+			echo '<p>' . esc_html__( 'Index:', 'fxt-core' ) . ' <a href="' . esc_url( self::url() ) . '" target="_blank" rel="noopener">' . esc_html( self::url() ) . '</a></p>';
+			echo '<table class="widefat striped fxt-sitemap-status" style="max-width:56rem"><thead><tr><th>' . esc_html__( 'Child sitemap', 'fxt-core' ) . '</th><th>' . esc_html__( 'Addresses', 'fxt-core' ) . '</th><th>' . esc_html__( 'Last change', 'fxt-core' ) . '</th></tr></thead><tbody>';
+			$max = self::max_urls();
+			foreach ( self::post_types() as $type ) {
+				$rows   = self::rows( $type );
+				$object = get_post_type_object( $type );
+				foreach ( array_chunk( $rows, $max, true ) as $i => $chunk ) {
+					$url = self::url( self::key( $type ), $i + 1 );
+					echo '<tr><td><a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html( $object ? $object->labels->name : $type ) . '</a> <code>' . esc_html( wp_parse_url( $url, PHP_URL_PATH ) ) . '</code></td><td>' . (int) count( $chunk ) . '</td><td>' . esc_html( self::w3c( max( $chunk ) ) ) . '</td></tr>';
+				}
+				if ( ! $rows ) {
+					echo '<tr><td>' . esc_html( $object ? $object->labels->name : $type ) . '</td><td colspan="2">' . esc_html__( 'Nothing published and indexable yet: not in the index.', 'fxt-core' ) . '</td></tr>';
+				}
+			}
+			$authors = self::author_rows();
+			$url     = self::url( 'author' );
+			echo '<tr><td>' . ( $authors ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html__( 'Authors', 'fxt-core' ) . '</a> <code>' . esc_html( wp_parse_url( $url, PHP_URL_PATH ) ) . '</code>' : esc_html__( 'Authors', 'fxt-core' ) ) . '</td><td>' . (int) count( $authors ) . '</td><td>' . esc_html( $authors ? self::w3c( max( $authors ) ) : '' ) . '</td></tr>';
+			echo '</tbody></table>';
+		}
+
+		// Broker Posts left out.
+		$left = array();
+		foreach ( get_posts( array( 'post_type' => Content_Types::BROKER_POST, 'post_status' => 'publish', 'posts_per_page' => -1, 'orderby' => 'title', 'order' => 'ASC' ) ) as $post ) {
+			$reason = self::broker_post_reason( $post->ID );
+			if ( '' !== $reason ) {
+				$left[] = array( $post, $reason );
+			}
+		}
+		echo '<h3>' . esc_html__( 'Published Broker Posts not in the sitemap', 'fxt-core' ) . '</h3>';
+		if ( ! $left ) {
+			echo '<p>' . esc_html__( 'None: every published Broker Post is listed.', 'fxt-core' ) . '</p>';
+		} else {
+			echo '<ul class="ul-disc">';
+			foreach ( $left as $item ) {
+				echo '<li><a href="' . esc_url( get_edit_post_link( $item[0]->ID ) ) . '">' . esc_html( get_the_title( $item[0] ) ) . '</a>: ' . esc_html( $item[1] ) . '</li>';
+			}
+			echo '</ul>';
+		}
+		$drafts = count( get_posts( array( 'post_type' => Content_Types::BROKER_POST, 'post_status' => array( 'draft', 'pending', 'future', 'private' ), 'posts_per_page' => -1, 'fields' => 'ids' ) ) );
+		if ( $drafts ) {
+			/* translators: %d: number of posts */
+			echo '<p class="description">' . esc_html( sprintf( _n( '%d Broker Post is not published yet (draft, pending, scheduled or private) and is listed once published.', '%d Broker Posts are not published yet (draft, pending, scheduled or private) and are listed once published.', $drafts, 'fxt-core' ), $drafts ) ) . '</p>';
+		}
+
+		// Authors left out.
+		$listed = self::author_rows();
+		$types  = self::author_types();
+		$users  = get_users( array( 'has_published_posts' => $types, 'fields' => array( 'ID', 'display_name' ) ) );
+		$out    = array();
+		foreach ( $users as $user ) {
+			if ( isset( $listed[ (int) $user->ID ] ) ) {
+				continue;
+			}
+			$out[] = array( $user, self::author_noindex( (int) $user->ID ) ? __( 'Author page hidden from search engines (profile setting or SEO plugin)', 'fxt-core' ) : __( 'All their published content is hidden from search engines', 'fxt-core' ) );
+		}
+		echo '<h3>' . esc_html__( 'Authors with published content not in the sitemap', 'fxt-core' ) . '</h3>';
+		if ( ! $out ) {
+			echo '<p>' . esc_html__( 'None. Authors without published articles, Broker Reviews, Test Evidence or Broker Posts have no author page in the sitemap.', 'fxt-core' ) . '</p>';
+		} else {
+			echo '<ul class="ul-disc">';
+			foreach ( $out as $item ) {
+				echo '<li><a href="' . esc_url( get_edit_user_link( $item[0]->ID ) ) . '">' . esc_html( $item[0]->display_name ) . '</a>: ' . esc_html( $item[1] ) . '</li>';
+			}
+			echo '</ul>';
+		}
+
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		wp_nonce_field( 'fxt_sitemap_refresh' );
+		echo '<input type="hidden" name="action" value="fxt_sitemap_refresh">';
+		submit_button( __( 'Refresh sitemap', 'fxt-core' ), 'secondary', 'submit', false );
+		echo ' <span class="description">' . esc_html__( 'Rebuilds the sitemap addresses and purges cached copies (LiteSpeed Cache, WP Rocket, W3 Total Cache, WP Super Cache, SiteGround). The sitemap itself is always built from the current content. If a CDN or server cache still shows an old version, purge it there too.', 'fxt-core' ) . '</span>';
+		echo '</form>';
 	}
 
 	/* ---------------------------------------------------------------------
@@ -307,6 +551,12 @@ class Sitemap {
 	 * @return array
 	 */
 	public static function robots_meta( $robots ) {
+		if ( is_author() && self::author_noindex( (int) get_queried_object_id() ) ) {
+			$robots['noindex'] = true;
+			$robots['follow']  = true;
+			unset( $robots['max-image-preview'] );
+			return $robots;
+		}
 		if ( is_singular() && get_post_meta( get_queried_object_id(), self::NOINDEX, true ) ) {
 			$robots['noindex'] = true;
 			$robots['follow']  = true;
@@ -323,7 +573,7 @@ class Sitemap {
 		if ( ! $screen || ! in_array( $screen->post_type, self::post_types(), true ) ) {
 			return;
 		}
-		wp_enqueue_script( 'fxt-core-noindex', FXT_CORE_URL . 'assets/js/noindex.js', array( 'wp-plugins', 'wp-element', 'wp-components', 'wp-data', 'wp-core-data', 'wp-editor', 'wp-i18n' ), FXT_CORE_VERSION, true );
+		wp_enqueue_script( 'fxt-core-noindex', FXT_CORE_URL . 'assets/js/noindex.js', array( 'wp-plugins', 'wp-element', 'wp-components', 'wp-data', 'wp-core-data', 'wp-editor', 'wp-i18n' ), fxt_core_asset_version( 'assets/js/noindex.js' ), true );
 		wp_localize_script(
 			'fxt-core-noindex',
 			'fxtNoindex',
@@ -360,10 +610,13 @@ class Sitemap {
 	 * @return string
 	 */
 	private static function key( $type ) {
+		if ( Content_Types::BROKER_POST === $type ) {
+			return 'broker-posts'; // 1.5.2: no URL base of its own.
+		}
 		$object = get_post_type_object( $type );
 		$slug   = $object && is_array( $object->rewrite ) && ! empty( $object->rewrite['slug'] ) ? (string) $object->rewrite['slug'] : '';
 		$slug   = sanitize_title( basename( str_replace( '%', '', $slug ) ) );
-		$key    = '' !== $slug && ! in_array( $slug, array( 'post', 'page', 'index' ), true ) ? $slug : str_replace( '_', '-', strtolower( $type ) );
+		$key    = '' !== $slug && ! in_array( $slug, array( 'post', 'page', 'index', 'author' ), true ) ? $slug : str_replace( '_', '-', strtolower( $type ) );
 		return preg_replace( '/-sitemap$/', '', $key );
 	}
 
@@ -442,6 +695,8 @@ class Sitemap {
 	public static function index_entries() {
 		$out = array();
 		$max = self::max_urls();
+		// 1.5.2: author pages (added after the content types below).
+		$authors = self::author_rows();
 		foreach ( self::post_types() as $type ) {
 			$rows = self::rows( $type );
 			if ( ! $rows ) {
@@ -455,7 +710,139 @@ class Sitemap {
 				);
 			}
 		}
+		foreach ( array_chunk( $authors, $max, true ) as $i => $chunk ) {
+			$out[] = array(
+				'url'     => self::url( 'author', $i + 1 ),
+				'lastmod' => self::w3c( max( $chunk ) ),
+			);
+		}
 		return $out;
+	}
+
+	/* ---------------------------------------------------------------------
+	 * Authors (1.5.2)
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Content types shown on author pages (reviews, evidence, articles,
+	 * Broker Posts): an author with none of them published has no page here.
+	 *
+	 * @return string[]
+	 */
+	private static function author_types() {
+		$types = array_values( array_intersect( array( 'post', Content_Types::BROKER, Content_Types::EVIDENCE, Content_Types::BROKER_POST ), self::post_types() ) );
+		/**
+		 * Content types that make an author page worth listing.
+		 *
+		 * @param string[] $types Post types.
+		 */
+		return (array) apply_filters( 'fxt_sitemap_author_types', $types );
+	}
+
+	/**
+	 * Whether an author page is hidden from search engines (this profile
+	 * setting, Yoast SEO or Rank Math).
+	 *
+	 * @param int $user_id User.
+	 * @return bool
+	 */
+	public static function author_noindex( $user_id ) {
+		if ( get_user_meta( $user_id, self::NOINDEX, true ) ) {
+			return true;
+		}
+		if ( 'on' === (string) get_user_meta( $user_id, 'wpseo_noindex_author', true ) ) {
+			return true;
+		}
+		$rank = get_user_meta( $user_id, 'rank_math_robots', true );
+		return is_array( $rank ) && in_array( 'noindex', $rank, true );
+	}
+
+	/**
+	 * Listed authors: user ID => last change (GMT), newest content or profile update.
+	 *
+	 * @return array<int,string>
+	 */
+	private static function author_rows() {
+		global $wpdb;
+		$types = self::author_types();
+		if ( ! $types ) {
+			return array();
+		}
+		$in = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT post_author, MAX(post_modified_gmt) AS modified FROM {$wpdb->posts} WHERE post_type IN ($in) AND post_status = 'publish' AND post_password = '' GROUP BY post_author ORDER BY post_author ASC", $types ) );
+		$skip = self::noindex_ids();
+		$out  = array();
+		foreach ( $rows as $row ) {
+			$user_id = (int) $row->post_author;
+			if ( ! $user_id || ! get_userdata( $user_id ) || self::author_noindex( $user_id ) ) {
+				continue;
+			}
+			// Authors whose only published content is noindex are left out too.
+			if ( $skip && ! self::author_has_indexable( $user_id, $types, $skip ) ) {
+				continue;
+			}
+			$profile        = (string) get_user_meta( $user_id, '_fxt_profile_modified', true );
+			$out[ $user_id ] = $profile > (string) $row->modified ? $profile : (string) $row->modified;
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether an author has published content that is not noindex.
+	 *
+	 * @param int      $user_id User.
+	 * @param string[] $types   Post types.
+	 * @param array    $skip    Noindex post IDs.
+	 * @return bool
+	 */
+	private static function author_has_indexable( $user_id, array $types, array $skip ) {
+		$ids = get_posts(
+			array(
+				'post_type'      => $types,
+				'post_status'    => 'publish',
+				'author'         => $user_id,
+				'fields'         => 'ids',
+				'posts_per_page' => -1,
+				'has_password'   => false,
+			)
+		);
+		foreach ( $ids as $id ) {
+			if ( ! isset( $skip[ (int) $id ] ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Author URLs of one page of the author sitemap.
+	 *
+	 * @param int $page Page.
+	 * @return array[]|null
+	 */
+	private static function author_entries( $page ) {
+		$pages = array_chunk( self::author_rows(), self::max_urls(), true );
+		if ( ! isset( $pages[ $page - 1 ] ) ) {
+			return null;
+		}
+		$out = array();
+		foreach ( $pages[ $page - 1 ] as $user_id => $modified ) {
+			$out[] = array(
+				'url'     => get_author_posts_url( $user_id ),
+				'lastmod' => self::w3c( $modified ),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Remember when an author profile changed (lastmod of the author sitemap).
+	 *
+	 * @param int $user_id User.
+	 */
+	public static function profile_changed( $user_id ) {
+		update_user_meta( $user_id, '_fxt_profile_modified', gmdate( 'Y-m-d H:i:s' ) );
 	}
 
 	/**
@@ -520,10 +907,18 @@ class Sitemap {
 			$entries = self::index_entries();
 			self::send( 'sitemapindex', 'sitemap', $entries );
 		}
-		$type = self::type_of( $name );
 		$page = max( 1, (int) get_query_var( self::VAR_PAGE ) );
+		$raw  = (string) get_query_var( self::VAR_PAGE );
+		if ( 'author' === $name ) {
+			$entries = '1' === $raw || ( '' !== $raw && ! ctype_digit( $raw ) ) ? null : self::author_entries( $page );
+			if ( null === $entries ) {
+				self::not_found();
+				return;
+			}
+			self::send( 'urlset', 'url', $entries );
+		}
+		$type = self::type_of( $name );
 		// "/post-sitemap1.xml" is not an address of its own: page 1 has no number.
-		$raw = (string) get_query_var( self::VAR_PAGE );
 		if ( '' === $type || '1' === $raw || ( '' !== $raw && ! ctype_digit( $raw ) ) ) {
 			self::not_found();
 			return;
@@ -558,6 +953,12 @@ class Sitemap {
 		header( 'Content-Type: application/xml; charset=UTF-8' );
 		// The sitemap itself is not a search result; the URLs in it are followed.
 		header( 'X-Robots-Tag: noindex, follow', true );
+		// Always current: page caches must not keep a copy (1.5.2 update).
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		header( 'Cache-Control: no-cache, no-store, must-revalidate, max-age=0', true );
+		header( 'X-LiteSpeed-Cache-Control: no-cache', true );
 		$xml  = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
 		$xml .= '<' . $root . ' xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
 		foreach ( $entries as $entry ) {

@@ -11,7 +11,7 @@ use FXT\Core\Repository;
 
 defined( 'ABSPATH' ) || exit;
 
-$fxt_post_id = ! empty( $attributes['brokerId'] ) ? (int) $attributes['brokerId'] : ( isset( $block->context['postId'] ) ? (int) $block->context['postId'] : get_the_ID() );
+$fxt_post_id = fxt_core_block_broker_id( $attributes, isset( $block ) ? $block : null ); // 1.5.2: also the broker of a Broker Post.
 $fxt_broker  = Repository::broker( $fxt_post_id );
 
 if ( ! $fxt_broker ) {

@@ -500,6 +500,8 @@
 /* Document layout with sticky table of contents ----------------------------- */
 .doc-layout {
   display: grid;
+  /* One column that never grows wider than the screen (wide tables scroll inside .table-scroll). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-7);
   padding-block: var(--space-7) var(--section-pad);
 }

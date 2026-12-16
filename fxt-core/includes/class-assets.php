@@ -48,13 +48,13 @@ final class Assets {
 			'strategy'  => 'defer',
 		);
 		$js   = FXT_CORE_URL . 'assets/js/';
-		wp_register_script( 'fxt-core-country', $js . 'country.js', array(), FXT_CORE_VERSION, $args );
-		wp_register_script( 'fxt-core-compare', $js . 'compare.js', array( 'fxt-core-country' ), FXT_CORE_VERSION, $args );
-		wp_register_script( 'fxt-core-directory', $js . 'directory.js', array( 'fxt-core-country' ), FXT_CORE_VERSION, $args );
-		wp_register_script( 'fxt-core-evidence', $js . 'evidence.js', array(), FXT_CORE_VERSION, $args );
-		wp_register_script( 'fxt-core-cost-calc', $js . 'cost-calc.js', array(), FXT_CORE_VERSION, $args );
+		wp_register_script( 'fxt-core-country', $js . 'country.js', array(), fxt_core_asset_version( 'assets/js/country.js' ), $args );
+		wp_register_script( 'fxt-core-compare', $js . 'compare.js', array( 'fxt-core-country' ), fxt_core_asset_version( 'assets/js/compare.js' ), $args );
+		wp_register_script( 'fxt-core-directory', $js . 'directory.js', array( 'fxt-core-country' ), fxt_core_asset_version( 'assets/js/directory.js' ), $args );
+		wp_register_script( 'fxt-core-evidence', $js . 'evidence.js', array(), fxt_core_asset_version( 'assets/js/evidence.js' ), $args );
+		wp_register_script( 'fxt-core-cost-calc', $js . 'cost-calc.js', array(), fxt_core_asset_version( 'assets/js/cost-calc.js' ), $args );
 		// 1.4.8: instrument evidence images in a dialog (spread tests).
-		wp_register_script( 'fxt-core-evidence-gallery', $js . 'evidence-gallery.js', array(), FXT_CORE_VERSION, $args );
+		wp_register_script( 'fxt-core-evidence-gallery', $js . 'evidence-gallery.js', array(), fxt_core_asset_version( 'assets/js/evidence-gallery.js' ), $args );
 		wp_localize_script(
 			'fxt-core-evidence-gallery',
 			'fxtEvidenceGallery',

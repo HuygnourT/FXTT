@@ -2400,5 +2400,31 @@
 			"date": "2026-08-20",
 			"excerpt": "The three costs of a Forex trade explained in plain language, with a worked example."
 		}
+	],
+	"broker_posts": [
+		{
+			"broker": "exness",
+			"slug": "account-types",
+			"title": "Exness account types",
+			"breadcrumb": "Account Types",
+			"excerpt": "Sample data. Standard, Pro, Raw spread and other Exness accounts side by side, with the cost of one trade.",
+			"seo_title": "Exness Account Types Compared - FX Trading Today",
+			"meta_description": "Sample data. Exness account types side by side: minimum deposit, spreads, commission and the cost of one trade on each account, from our broker data."
+		},
+		{
+			"broker": "exness",
+			"slug": "deposit-and-withdrawal",
+			"title": "Exness deposit and withdrawal",
+			"breadcrumb": "Deposit and Withdrawal",
+			"excerpt": "Sample data. Payment rails, processing times and local methods for Exness, with links to the test evidence."
+		},
+		{
+			"broker": "icmarkets",
+			"slug": "trading-fees",
+			"title": "IC Markets trading fees",
+			"breadcrumb": "Trading Fees",
+			"h1": "IC Markets fees: spreads, commission and swaps",
+			"excerpt": "Sample data. Spreads, commission, swaps and other fees at IC Markets."
+		}
 	]
 }

@@ -1,0 +1,22 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "fxt/country-content",
+	"title": "Country content",
+	"category": "fxt",
+	"icon": "location",
+	"description": "Different content depending on the visitor's country: no country selected, broker does not accept residents (restricted), broker accepts residents. Write {nation} for the name of the selected country.",
+	"keywords": [ "country", "nation", "restricted", "eligibility" ],
+	"textdomain": "fxt-core",
+	"usesContext": [ "postId", "postType" ],
+	"providesContext": {
+		"fxt/brokerId": "brokerId",
+		"fxt/nationFallback": "nationFallback"
+	},
+	"attributes": {
+		"brokerId": { "type": "number", "default": 0 },
+		"nationFallback": { "type": "string", "default": "your country" }
+	},
+	"supports": { "html": false, "reusable": false },
+	"editorScript": "fxt-core-blocks"
+}

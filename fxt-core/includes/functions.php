@@ -194,6 +194,10 @@ function fxt_core_datetime( $iso ) {
 	if ( ! $iso ) {
 		return __( 'TBD', 'fxt-core' );
 	}
+	// 1.5.1: a date saved without a time shows the date only.
+	if ( ! preg_match( '/T\d{2}:\d{2}/', (string) $iso ) ) {
+		return fxt_core_date( substr( $iso, 0, 10 ) );
+	}
 	return fxt_core_date( substr( $iso, 0, 10 ) ) . ', ' . substr( $iso, 11, 5 );
 }
 
@@ -402,6 +406,7 @@ function fxt_core_byline_note( $post = null ) {
 			FXT\Core\Content_Types::EVIDENCE => 'evidence',
 			'post'                            => 'posts',
 			'page'                            => 'pages',
+			FXT\Core\Content_Types::BROKER_POST => 'posts',
 		);
 		$key  = $switch[ $post->post_type ];
 		$text = ! empty( $defaults[ $key ] ) && isset( $defaults['text'] ) ? (string) $defaults['text'] : '';
@@ -811,4 +816,37 @@ function fxt_core_page_h1( $post = null ) {
  */
 function fxt_core_page_custom_h1( $post = null ) {
 	return FXT\Core\Seo::custom_h1( $post );
+}
+
+/**
+ * Broker a block shows (1.5.2): its own "brokerId" setting, else the current
+ * Broker Review, else the broker of the current Broker Post.
+ *
+ * @param array          $attributes Block attributes.
+ * @param WP_Block|null  $block      Block (context postId).
+ * @return int Broker post ID (0 when none).
+ */
+function fxt_core_block_broker_id( array $attributes, $block = null ) {
+	if ( ! empty( $attributes['brokerId'] ) ) {
+		return (int) $attributes['brokerId'];
+	}
+	$post_id = ( $block instanceof WP_Block && isset( $block->context['postId'] ) ) ? (int) $block->context['postId'] : (int) get_the_ID();
+	if ( FXT\Core\Content_Types::BROKER_POST === get_post_type( $post_id ) ) {
+		return (int) get_post_meta( $post_id, 'fxt_broker_id', true );
+	}
+	return $post_id;
+}
+
+/**
+ * Version string for a plugin asset: plugin version plus the file's
+ * modification time, so browsers, page caches and CDNs load a changed file
+ * even when the plugin version stays the same.
+ *
+ * @param string $relative Path inside the plugin, e.g. assets/js/country.js.
+ * @return string
+ */
+function fxt_core_asset_version( $relative ) {
+	$file = FXT_CORE_DIR . ltrim( $relative, '/' );
+	$time = file_exists( $file ) ? (int) filemtime( $file ) : 0;
+	return $time ? FXT_CORE_VERSION . '.' . $time : FXT_CORE_VERSION;
 }

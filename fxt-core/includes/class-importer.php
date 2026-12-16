@@ -190,6 +190,7 @@ final class Importer {
 		$this->pages_create( $data['pages'], $author );
 		$this->settings();
 		$this->posts_import( $data['posts'], $author );
+		$this->broker_posts_import( isset( $data['broker_posts'] ) ? $data['broker_posts'] : array(), $author );
 		$this->pages_fill( $data['pages'] );
 		$this->menus( $data['markets'], $force );
 		$this->reading( $force );
@@ -711,6 +712,56 @@ final class Importer {
 	}
 
 	/**
+	 * Broker Posts (1.5.2): /{broker}/{slug}/, linked to a demo broker.
+	 *
+	 * @param array $items  Manifest rows.
+	 * @param int   $author Author ID.
+	 */
+	private function broker_posts_import( array $items, $author ) {
+		$count = 0;
+		foreach ( $items as $item ) {
+			$broker = $this->find_post( 'broker:' . $item['broker'], Content_Types::BROKER );
+			if ( ! $broker ) {
+				continue;
+			}
+			$file = FXT_CORE_DIR . 'demo/broker-posts/' . sanitize_file_name( $item['broker'] . '-' . $item['slug'] ) . '.html';
+			$html = is_readable( $file ) ? (string) file_get_contents( $file ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
+			// The broker is stored first, so the slug is checked under the right broker.
+			$key = 'broker-post:' . $item['broker'] . '/' . $item['slug'];
+			$id  = $this->find_post( $key, Content_Types::BROKER_POST );
+			if ( $id ) {
+				update_post_meta( $id, 'fxt_broker_id', $broker );
+			}
+			$id = $this->upsert_post(
+				$key,
+				array(
+					'post_type'    => Content_Types::BROKER_POST,
+					'post_status'  => 'publish',
+					'post_title'   => $item['title'],
+					'post_name'    => $item['slug'],
+					'post_excerpt' => $item['excerpt'],
+					'post_content' => $this->prepare( $html ),
+					'post_author'  => $author,
+					'meta_input'   => array( 'fxt_broker_id' => $broker ),
+				)
+			);
+			if ( ! $id ) {
+				continue;
+			}
+			update_post_meta( $id, 'fxt_broker_id', $broker );
+			foreach ( array( 'breadcrumb' => 'fxt_breadcrumb', 'h1' => 'fxt_h1', 'seo_title' => 'fxt_seo_title', 'meta_description' => 'fxt_meta_description' ) as $from => $meta ) {
+				if ( ! empty( $item[ $from ] ) ) {
+					update_post_meta( $id, $meta, wp_slash( sanitize_text_field( $item[ $from ] ) ) );
+				}
+			}
+			Broker_Posts::sync_path( $id );
+			++$count;
+		}
+		/* translators: %d: number of broker posts */
+		$this->log[] = sprintf( __( '%d broker posts', 'fxt-core' ), $count );
+	}
+
+	/**
 	 * Replace references to one theme pattern (<!-- wp:pattern {"slug":...} /-->)
 	 * in stored content with the pattern's blocks (1.5.1). A revision keeps
 	 * each previous version.
@@ -1061,7 +1112,7 @@ final class Importer {
 		$count = 0;
 		$ids   = get_posts(
 			array(
-				'post_type'      => array( Content_Types::BROKER, Content_Types::EVIDENCE, 'page', 'post' ),
+				'post_type'      => array( Content_Types::BROKER, Content_Types::EVIDENCE, Content_Types::BROKER_POST, 'page', 'post' ),
 				'post_status'    => 'any',
 				'meta_key'       => self::MARKER, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- admin-only.
 				'fields'         => 'ids',

@@ -35,7 +35,7 @@ if ( fxt_tt_core() ) {
 }
 $fxt_articles = get_posts(
 	array(
-		'post_type'      => array( 'post', 'page' ),
+		'post_type'      => array( 'post', 'page', 'fxt_broker_post' ), // 1.5.2: Broker Posts too.
 		'author'         => $fxt_user->ID,
 		'posts_per_page' => 10,
 		'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- small author archive.
@@ -55,7 +55,7 @@ $fxt_articles = array_values(
 	array_filter(
 		$fxt_articles,
 		static function ( $p ) {
-			return 'post' === $p->post_type || 'templates/page-document.php' === get_page_template_slug( $p );
+			return in_array( $p->post_type, array( 'post', 'fxt_broker_post' ), true ) || 'templates/page-document.php' === get_page_template_slug( $p );
 		}
 	)
 );

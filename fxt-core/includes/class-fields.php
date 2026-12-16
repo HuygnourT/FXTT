@@ -96,8 +96,19 @@ final class Fields {
 				return preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) ? $value : null;
 
 			case 'datetime':
-				$value = is_scalar( $raw ) ? str_replace( ' ', 'T', trim( (string) $raw ) ) : '';
-				return preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $value ) ? $value : null;
+				if ( is_array( $raw ) ) {
+					// 1.5.1: separate date and time inputs (time_optional fields).
+					$date  = isset( $raw['date'] ) && is_scalar( $raw['date'] ) ? trim( (string) $raw['date'] ) : '';
+					$time  = isset( $raw['time'] ) && is_scalar( $raw['time'] ) ? substr( trim( (string) $raw['time'] ), 0, 5 ) : '';
+					$value = '' === $time ? $date : $date . 'T' . $time;
+				} else {
+					$value = is_scalar( $raw ) ? str_replace( ' ', 'T', trim( (string) $raw ) ) : '';
+				}
+				if ( preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $value ) ) {
+					return $value;
+				}
+				// Date without a time: kept when the field allows it (shown as the date only).
+				return ! empty( $field['time_optional'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) ? $value : null;
 
 			case 'select':
 				$options = self::options( $field );
@@ -607,6 +618,21 @@ final class Fields {
 			case 'url':
 			case 'date':
 			case 'datetime':
+				if ( ! empty( $field['time_optional'] ) ) {
+					// 1.5.1: date and time in two inputs; the time may stay empty.
+					$parts = explode( 'T', (string) $value, 2 );
+					printf(
+						'<span class="fxt-datetime"><input type="date" id="%1$s" name="%2$s[date]" value="%3$s" aria-label="%4$s"> <input type="time" name="%2$s[time]" value="%5$s" aria-label="%6$s"></span>',
+						esc_attr( $id ),
+						esc_attr( $name ),
+						esc_attr( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $parts[0] ) ? $parts[0] : '' ),
+						esc_attr__( 'Date', 'fxt-core' ),
+						esc_attr( isset( $parts[1] ) ? substr( $parts[1], 0, 5 ) : '' ),
+						esc_attr__( 'Time (optional)', 'fxt-core' )
+					);
+					break;
+				}
+				// Fall through: one datetime-local input.
 			case 'text':
 			default:
 				$input = array(

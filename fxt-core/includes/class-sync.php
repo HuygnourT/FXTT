@@ -107,8 +107,8 @@ class Sync {
 	 * Page script and style.
 	 */
 	public static function assets() {
-		wp_enqueue_script( 'fxt-core-sync', FXT_CORE_URL . 'assets/js/sync.js', array(), FXT_CORE_VERSION, true );
-		wp_enqueue_style( 'fxt-core-sync', FXT_CORE_URL . 'assets/css/sync.css', array(), FXT_CORE_VERSION );
+		wp_enqueue_script( 'fxt-core-sync', FXT_CORE_URL . 'assets/js/sync.js', array(), fxt_core_asset_version( 'assets/js/sync.js' ), true );
+		wp_enqueue_style( 'fxt-core-sync', FXT_CORE_URL . 'assets/css/sync.css', array(), fxt_core_asset_version( 'assets/css/sync.css' ) );
 		wp_localize_script(
 			'fxt-core-sync',
 			'fxtSync',

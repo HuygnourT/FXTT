@@ -104,7 +104,51 @@
 			.catch( () => reloadWithout( 'country' ) );
 	}
 
+	/* ---------------------------------------------------------------------
+	 * Country content blocks (1.5.2 update): show the case for the country.
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Name of a country as listed in the dialog.
+	 *
+	 * @param {string} code ISO code.
+	 * @return {string} Name, or '' when unknown.
+	 */
+	function countryName( code ) {
+		const option = code ? document.querySelector( '[data-country-pick="' + code + '"] .country-option__name' ) : null;
+		return option ? option.textContent.trim() : '';
+	}
+
+	/**
+	 * Case of a country for a broker (same rules as PHP).
+	 *
+	 * @param {string} brokerId Broker Review ID ('0' = none).
+	 * @param {string} code     ISO code or ''.
+	 * @return {string} none|restricted|accepting|unknown
+	 */
+	function caseFor( brokerId, code ) {
+		if ( ! code ) {
+			return 'none';
+		}
+		const broker = ( window.fxtCoreCases || {} )[ brokerId ];
+		if ( ! broker || ! broker.c ) {
+			return 'unknown';
+		}
+		return broker.a.indexOf( code ) !== -1 ? 'accepting' : 'restricted';
+	}
+
+	function applyCases( code ) {
+		document.querySelectorAll( '[data-fxt-case]' ).forEach( ( node ) => {
+			node.hidden = caseFor( node.getAttribute( 'data-fxt-broker' ) || '0', code ) !== node.getAttribute( 'data-fxt-case' );
+		} );
+		const name = countryName( code );
+		document.querySelectorAll( '[data-fxt-nation]' ).forEach( ( node ) => {
+			node.textContent = name || node.getAttribute( 'data-fallback' ) || '';
+		} );
+	}
+
 	function showCode( code ) {
+		applyCases( code );
 		document.querySelectorAll( '[data-country-code]' ).forEach( ( el ) => {
 			el.textContent = code || el.getAttribute( 'data-empty-label' ) || '';
 			const chip = el.closest( '.country-chip' );
@@ -268,6 +312,7 @@
 	}() );
 
 	config.render = render;
+	config.applyCases = applyCases;
 	config.setCountry = setCountry;
 	config.writeCookie = writeCookie;
 	window.fxtCore = config;

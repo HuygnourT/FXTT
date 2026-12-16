@@ -165,8 +165,11 @@ p.is-style-sample {
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  height: 24px;
-  padding: 0 var(--space-2);
+  max-width: 100%;
+  /* 1.5.2: a longer note wraps on phones instead of widening the page. */
+  min-height: 24px;
+  height: auto;
+  padding: 2px var(--space-2);
   border: 1px dashed var(--color-sample-border);
   border-radius: var(--radius-xs);
   background: var(--color-sample-bg);
@@ -176,7 +179,8 @@ p.is-style-sample {
   font-weight: 500;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .audience-card--feature p.is-style-sample {
@@ -801,6 +805,30 @@ li > .fxt-source-label { align-self: auto; height: auto; vertical-align: 1px; }
   font-size: var(--text-xs);
   color: var(--color-ink-2);
 }
+
+/* Country content block (1.5.2 update): only the visitor's case is visible. */
+[data-fxt-case][hidden] { display: none !important; }
+.editor-styles-wrapper .fxt-country-case {
+  margin-block: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--color-line);
+  border-radius: var(--radius-md);
+}
+.editor-styles-wrapper .fxt-country-case__label {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.editor-styles-wrapper .fxt-country-case__help {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--color-ink-3, var(--color-ink-2));
+}
+.editor-styles-wrapper .fxt-country-case--restricted { border-color: var(--color-negative, #b42318); }
+.editor-styles-wrapper .fxt-country-case--accepting { border-color: var(--color-positive, #067647); }
 
 /* Evidence snapshot block inside the feature audience card */
 .audience-card--feature .wp-block-fxt-evidence-snapshot { margin-top: auto; }
